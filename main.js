@@ -111,37 +111,44 @@ function initHome() {
   setupReveal();
 }
 
-/* карточки «Почему førm»: секция закреплена; первая карточка поднимается снизу поверх заголовка
-   (заголовок под стеклянной плашкой расплывается), следующие въезжают справа поверх предыдущих */
+/* «Почему førm»: сцена закреплена. Стеклянная плашка с текстом и фото поднимаются снизу поверх заголовка,
+   дальше на каждом шаге они плавно меняются местами по горизонтали, а новое фото
+   проявляется снизу внутри своей рамки. Всё движение привязано к скроллу. */
 function setupStack() {
   const scene = $(".why-scene");
   if (!scene) return;
-  const cards = $$(".scard", scene), marq = $(".marquee", scene);
-  cards.forEach((c, i) => { c.style.zIndex = i + 1; const sh = document.createElement("div"); sh.className = "scard-shade"; c.appendChild(sh); });
-  const n = cards.length;
+  const stage = $(".why-stage", scene), panel = $(".w-panel", scene), photo = $(".w-photo", scene);
+  const imgs = $$(".w-img", scene), texts = $$(".w-text", scene);
+  const n = texts.length;
+  const io = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2); // плавный разгон и торможение
+  let active = -1;
   const update = () => {
     const rect = scene.getBoundingClientRect();
     const total = scene.offsetHeight - innerHeight;
-    const P = clamp(-rect.top / total) * n; // 0..n: первый отрезок — подъём, дальше — смены
-    const rise = ease(clamp(P / 0.85));
-    cards.forEach((c, i) => {
-      const tiles = $$(".tile", c);
-      const shade = $(".scard-shade", c);
-      if (i === 0) {
-        const cover = ease(clamp((P - 1 - 0.1) / 0.75));
-        c.style.transform = `translate3d(0, ${((1 - rise) * 110).toFixed(2)}%, 0) scale(${1 - cover * 0.08})`;
-        tiles.forEach(t => (t.style.transform = ""));
-        shade.style.opacity = (cover * 0.35).toFixed(3);
-        if (rise > 0.6) reveal(c); else hide(c);
-        return;
-      }
-      const s = ease(clamp((P - i - 0.1) / 0.75));
-      const cover = i < n - 1 ? ease(clamp((P - i - 1 - 0.1) / 0.75)) : 0;
-      c.style.transform = `translate3d(${((1 - s) * 104).toFixed(2)}%,0,0) scale(${1 - cover * 0.08})`;
-      tiles.forEach((t, k) => { t.style.transform = `translate3d(${((1 - s) * (k ? 22 : 0)).toFixed(2)}%,0,0)`; });
-      shade.style.opacity = (cover * 0.35).toFixed(3);
-      if (s > 0.55) reveal(c); else hide(c);
+    const P = clamp(-rect.top / total) * n;           // 0..n: первый отрезок — подъём, дальше — смены
+    const rise = io(clamp(P / 0.9));
+    stage.style.transform = `translate3d(0, ${((1 - rise) * 105).toFixed(2)}%, 0)`;
+    const s = clamp(P - 1, 0, n - 1);                  // 0..n-1: позиция между карточками
+    const k = Math.min(n - 2, Math.floor(s)), f = io(clamp((s - k - 0.12) / 0.76));
+    // сторона плашки: чётные шаги — слева, нечётные — справа
+    const side = i => (i % 2 ? 1 : 0);
+    const x = lerp(side(k), side(k + 1), f);
+    if (desktop() && !reduced) {
+      const shift = (stage.clientWidth + 8) / 2;
+      panel.style.transform = `translate3d(${(x * shift).toFixed(1)}px,0,0)`;
+      photo.style.transform = `translate3d(${((1 - x) * shift).toFixed(1)}px,0,0)`;
+    } else { panel.style.transform = ""; photo.style.transform = ""; }
+    imgs.forEach((im, i) => {
+      if (!i) return;
+      const r = io(clamp((s - (i - 1) - 0.12) / 0.76));
+      im.style.clipPath = `inset(${((1 - r) * 100).toFixed(2)}% 0 0 0)`;
+      const img = $("img", im); if (img) img.style.transform = `scale(${(1.12 - 0.12 * r).toFixed(3)})`;
     });
+    const a = rise < 0.6 ? -1 : Math.min(n - 1, Math.round(s));
+    if (a !== active) {
+      active = a;
+      texts.forEach((t, i) => { const on = i === a; t.classList.toggle("on", on); on ? reveal(t) : hide(t); });
+    }
   };
   addScroll(update);
 }
@@ -237,7 +244,7 @@ function setupSplit() {
   if (!("IntersectionObserver" in window)) { els.forEach(el => el.classList.add("is-in")); return; }
   const io = new IntersectionObserver(es => es.forEach(en => {
     const el = en.target;
-    if (el.closest(".scard")) return; // карточки «почему» проявляются при въезде
+    if (el.closest(".why-stage")) return; // тексты «почему» проявляются при смене карточки
     if (en.isIntersecting) el.classList.add("is-in");
     else if (en.boundingClientRect.top > 0) el.classList.remove("is-in");
   }), { rootMargin: "0px 0px -8% 0px" });
@@ -390,7 +397,17 @@ function wrapFirst(btn) {
 }
 
 setupScramble();
-/* переключатель языка сохраняет модель на странице модели */
-$$(".lang-btn").forEach(a => { if (document.body.dataset.page === "model") a.href = L("model-en.html", "model.html") + location.search; });
+/* переключатель языка: на странице модели ведёт на ту же модель */
+if (document.body.dataset.page === "model") $$(".lang a").forEach(a => { a.href = (a.lang === "en" ? "model-en.html" : "model.html") + location.search; });
+
+/* шапка всегда на экране; над тёмными блоками логотип становится светлым */
+(() => {
+  const bar = $(".bar"); if (!bar) return;
+  const dark = () => $$(".foot, .how .dark");
+  addScroll(() => {
+    const y = bar.getBoundingClientRect().top + 20;
+    bar.classList.toggle("on-dark", dark().some(el => { const r = el.getBoundingClientRect(); return r.top < y && r.bottom > y && r.left < 200; }));
+  });
+})();
 
 if (document.body.dataset.page === "model") initModel(); else initHome();

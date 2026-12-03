@@ -40,7 +40,7 @@
   <div class="bar">
     <a class="logo" href="en.html" aria-label="førm, home"><svg viewBox="0 0 936 205"><use href="#logo"/></svg></a>
     <div class="bar-r">
-      <a class="lang-btn" href="index.html" hreflang="ru" lang="ru" aria-label="Русская версия">RU</a>
+      <div class="lang" role="group" aria-label="Language"><a href="index.html" lang="ru" hreflang="ru">RU</a><a href="en.html" lang="en" class="on" aria-current="true">EN</a></div>
       <button class="menu-btn" data-open="menu"><span>Menu</span><svg width="16" height="16"><use href="#i-menu"/></svg></button>
     </div>
   </div>
@@ -51,34 +51,20 @@
   <section class="why-scene" id="why" aria-label="Why førm">
     <div class="why-pin">
     <div class="marquee" aria-hidden="true"><div class="track"><span>Why førm?</span><span>Why førm?</span><span>Why førm?</span><span>Why førm?</span></div></div>
-    <article class="scard">
-      <div class="tile panel cut">
-        <div class="slide-top"><h2 data-split="h">Built on a robotic line in 3 months</h2><span class="ctr">01/04</span></div>
-        <p data-split="p">The module arrives ready. All your site needs is a foundation.</p>
+    <div class="why-stage">
+      <div class="w-photo tile cut">
+        <div class="w-img" data-i="0"><img src="village.jpg" alt="A village of førm modules by the sea" loading="lazy"><div class="stamp" aria-hidden="true"><svg viewBox="0 0 205 205"><use href="#mark"/></svg></div></div>
+        <div class="w-img" data-i="1"><img src="hero.jpg" alt="førm module in the evening with the lights on" loading="lazy"></div>
+        <div class="w-img light" data-i="2"><img src="thumb-4.webp" alt="førm module with an open veranda" loading="lazy"></div>
+        <div class="w-img ink" data-i="3"><img src="plan-22.webp" alt="Top-down module floor plan" loading="lazy"></div>
       </div>
-      <div class="tile photo cut"><img class="cover" src="village.jpg" alt="A village of førm modules by the sea" loading="lazy"><div class="stamp" aria-hidden="true"><svg viewBox="0 0 205 205"><use href="#mark"/></svg></div></div>
-    </article>
-    <article class="scard flip">
-      <div class="tile photo cut"><img class="cover" src="hero.jpg" alt="førm module in the evening with the lights on" loading="lazy"></div>
-      <div class="tile panel cut">
-        <div class="slide-top"><h2 data-split="h">Your own power and water from day one</h2><span class="ctr">02/04</span></div>
-        <p data-split="p">A solar station, water system and security come built into the module.</p>
+      <div class="w-panel tile panel cut">
+        <div class="w-text" data-i="0"><div class="slide-top"><h2 data-split="h">Built on a robotic line in 3 months</h2><span class="ctr">01/04</span></div><p data-split="p">The module arrives ready. All your site needs is a foundation.</p></div>
+        <div class="w-text" data-i="1"><div class="slide-top"><h2 data-split="h">Your own power and water from day one</h2><span class="ctr">02/04</span></div><p data-split="p">A solar station, water system and security come built into the module.</p></div>
+        <div class="w-text" data-i="2"><div class="slide-top"><h2 data-split="h">Your home moves with you</h2><span class="ctr">03/04</span></div><p data-split="p">If you decide to relocate, the module is shipped and set up at your new site.</p></div>
+        <div class="w-text" data-i="3"><div class="slide-top"><h2 data-split="h">Your home remembers how you live</h2><span class="ctr">04/04</span></div><p data-split="p">Move up to a new model and your lighting and climate settings come along.</p></div>
       </div>
-    </article>
-    <article class="scard">
-      <div class="tile panel cut">
-        <div class="slide-top"><h2 data-split="h">Your home moves with you</h2><span class="ctr">03/04</span></div>
-        <p data-split="p">If you decide to relocate, the module is shipped and set up at your new site.</p>
-      </div>
-      <div class="tile photo light cut"><img src="thumb-4.webp" alt="førm module with an open veranda" loading="lazy" style="width:100%;height:100%"></div>
-    </article>
-    <article class="scard flip">
-      <div class="tile photo cut" style="background:var(--ink)"><img src="plan-22.webp" alt="Top-down module floor plan" loading="lazy" style="width:100%;height:100%;object-fit:contain;padding:8%"></div>
-      <div class="tile panel cut">
-        <div class="slide-top"><h2 data-split="h">Your home remembers how you live</h2><span class="ctr">04/04</span></div>
-        <p data-split="p">Move up to a new model and your lighting and climate settings come along.</p>
-      </div>
-    </article>
+    </div>
     </div>
   </section>
 
@@ -155,7 +141,7 @@
 
 <footer class="foot">
   <svg class="foot-logo" viewBox="0 0 936 205" role="img" aria-label="førm"><use href="#logo"/></svg>
-  <div class="foot-meta"><span>Autonomous modular homes</span><span>Autonomy · Intelligence · Mobility</span><span>© førm, 2026</span></div>
+  <div class="foot-meta"><span>Autonomous modular homes · © førm, 2026</span><a href="https://designluno.com" target="_blank" rel="noopener">made by lunö studio</a></div>
 </footer>
 <div class="layer" id="menu" hidden>
   <div class="sheet cut" role="dialog" aria-modal="true" aria-label="Menu">
