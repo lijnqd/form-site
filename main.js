@@ -2,7 +2,7 @@
 
 const EN = document.documentElement.lang === "en";
 const L = (ru, en) => (EN ? en : ru);
-const MODEL_PAGE = L("model.html", "model-en.html");
+const MODEL_PAGE = L("model-ru.html", "model.html");
 
 const DESC = L("Этот жилой модуль оснащён встроенной солнечной электростанцией, умными системами безопасности и адаптивным нейромодулем.",
   "This living module comes with a built-in solar power station, smart security systems and an adaptive neuro-module.");
@@ -398,7 +398,7 @@ function wrapFirst(btn) {
 
 setupScramble();
 /* переключатель языка: на странице модели ведёт на ту же модель */
-if (document.body.dataset.page === "model") $$(".lang a").forEach(a => { a.href = (a.lang === "en" ? "model-en.html" : "model.html") + location.search; });
+if (document.body.dataset.page === "model") $$(".lang a").forEach(a => { a.href = (a.lang === "en" ? "model.html" : "model-ru.html") + location.search; });
 
 /* шапка всегда на экране; над тёмными блоками логотип становится светлым */
 (() => {
