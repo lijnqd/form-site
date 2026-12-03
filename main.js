@@ -400,14 +400,5 @@ setupScramble();
 /* переключатель языка: на странице модели ведёт на ту же модель */
 if (document.body.dataset.page === "model") $$(".lang a").forEach(a => { a.href = (a.lang === "en" ? "model.html" : "model-ru.html") + location.search; });
 
-/* шапка всегда на экране; над тёмными блоками логотип становится светлым */
-(() => {
-  const bar = $(".bar"); if (!bar) return;
-  const dark = () => $$(".foot, .how .dark");
-  addScroll(() => {
-    const y = bar.getBoundingClientRect().top + 20;
-    bar.classList.toggle("on-dark", dark().some(el => { const r = el.getBoundingClientRect(); return r.top < y && r.bottom > y && r.left < 200; }));
-  });
-})();
 
 if (document.body.dataset.page === "model") initModel(); else initHome();
