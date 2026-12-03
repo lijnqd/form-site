@@ -52,7 +52,7 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const desktop = () => matchMedia("(min-width: 821px)").matches;
 
 /* ---------- меню и заявка ---------- */
-function openLayer(id) { closeLayers(); const l = document.getElementById(id); if (!l) return; l.hidden = false; document.body.style.overflow = "hidden"; const f = l.querySelector("input, .x"); f && f.focus(); }
+function openLayer(id) { closeLayers(); const l = document.getElementById(id); if (!l) return; l.hidden = false; $$(".nav-list li", l).forEach((li, i) => { li.style.animationDelay = i * 60 + "ms"; const a = $("a", li); if (a && a.firstChild && a.firstChild.nodeType === 3) wrapFirst(a); setTimeout(() => scramble(a && a.firstChild, 420), i * 60); }); document.body.style.overflow = "hidden"; const f = l.querySelector("input, .x"); f && f.focus(); }
 function closeLayers() { $$(".layer").forEach(l => (l.hidden = true)); document.body.style.overflow = ""; }
 
 document.addEventListener("click", e => {
@@ -65,7 +65,6 @@ document.addEventListener("click", e => {
   else if (t.dataset.go) { e.preventDefault(); const el = document.getElementById(t.dataset.go); el && el.scrollIntoView({ behavior: reduced ? "auto" : "smooth" }); }
   else if (t.dataset.pick) scrollToModel(t.dataset.pick);
   else if (t.dataset.model) {
-    $$(".thumbs [data-model]").forEach(b => b.setAttribute("aria-pressed", String(b === t)));
     scrollToModel(t.dataset.model);
   }
   else if (t.dataset.hot) hot(+t.dataset.hot, t);
@@ -90,70 +89,70 @@ function initHome() {
   setupConcept();
   setupModelsScroll();
   setupReveal();
+  setupFootLetters();
 }
 
-/* карточки «Почему førm»: секция закреплена, следующая карточка въезжает справа поверх предыдущей */
+/* карточки «Почему førm»: секция закреплена; первая карточка поднимается снизу поверх заголовка
+   (заголовок под стеклянной плашкой расплывается), следующие въезжают справа поверх предыдущих */
 function setupStack() {
   const scene = $(".why-scene");
   if (!scene) return;
-  const cards = $$(".scard", scene);
+  const cards = $$(".scard", scene), marq = $(".marquee", scene);
   cards.forEach((c, i) => { c.style.zIndex = i + 1; const sh = document.createElement("div"); sh.className = "scard-shade"; c.appendChild(sh); });
   const n = cards.length;
   const update = () => {
     const rect = scene.getBoundingClientRect();
     const total = scene.offsetHeight - innerHeight;
-    const p = clamp(-rect.top / total) * (n - 1); // 0..n-1
+    const P = clamp(-rect.top / total) * n; // 0..n: первый отрезок — подъём, дальше — смены
+    const rise = ease(clamp(P / 0.85));
     cards.forEach((c, i) => {
-      const s = i === 0 ? 1 : ease(clamp(p - (i - 1) - 0.15, 0, 0.7) / 0.7); // въезд карточки i
-      const cover = i < n - 1 ? ease(clamp(p - i - 0.15, 0, 0.7) / 0.7) : 0; // её закрывает следующая
       const tiles = $$(".tile", c);
-      if (reduced) { c.style.transform = `translate3d(${(1 - s) * 100}%,0,0)`; return; }
-      c.style.transform = `translate3d(${(1 - s) * 104}%,0,0) scale(${1 - cover * 0.08})`;
-      // второй тайл чуть отстаёт — получается сдвиг слоёв, как в референсе
-      tiles.forEach((t, k) => { t.style.transform = `translate3d(${(1 - s) * (k ? 22 : 0)}%,0,0)`; });
-      $(".scard-shade", c).style.opacity = (cover * 0.45).toFixed(3);
+      const shade = $(".scard-shade", c);
+      if (i === 0) {
+        const cover = ease(clamp((P - 1 - 0.1) / 0.75));
+        c.style.transform = `translate3d(0, ${((1 - rise) * 110).toFixed(2)}%, 0) scale(${1 - cover * 0.08})`;
+        tiles.forEach(t => (t.style.transform = ""));
+        shade.style.opacity = (cover * 0.35).toFixed(3);
+        if (rise > 0.6) reveal(c); else hide(c);
+        return;
+      }
+      const s = ease(clamp((P - i - 0.1) / 0.75));
+      const cover = i < n - 1 ? ease(clamp((P - i - 1 - 0.1) / 0.75)) : 0;
+      c.style.transform = `translate3d(${((1 - s) * 104).toFixed(2)}%,0,0) scale(${1 - cover * 0.08})`;
+      tiles.forEach((t, k) => { t.style.transform = `translate3d(${((1 - s) * (k ? 22 : 0)).toFixed(2)}%,0,0)`; });
+      shade.style.opacity = (cover * 0.35).toFixed(3);
       if (s > 0.55) reveal(c); else hide(c);
     });
   };
   addScroll(update);
 }
 
-/* принципы: текст закреплён, экран темнеет, карточки по очереди вылетают снизу
-   из разных мест, пролетают через текст и встают в ряд над ним; текст уходит под ряд и проясняется */
+/* принципы: стеклянные плашки вылетают снизу из разных мест и ложатся в ряд прямо на текст;
+   текст под ними расплывается за счёт стекла, между плашками остаётся чётким */
 function setupConcept() {
   const scene = $(".concept-scene");
   if (!scene) return;
-  const pin = $(".concept-pin", scene), text = $(".concept-text", scene), dim = $(".concept-dim", scene), cards = $$(".pc", scene);
-  const scatter = [0.06, 0.62, 0.3, 0.84]; // откуда вылетает каждая карточка (доля ширины)
+  const pin = $(".concept-pin", scene), text = $(".concept-text", scene), cards = $$(".pc", scene);
+  const scatter = [0.06, 0.62, 0.3, 0.84];
   const update = () => {
-    if (!desktop() || reduced) { cards.forEach(c => { c.style.transform = ""; c.style.width = ""; }); text.style.transform = ""; text.style.filter = ""; if (dim) dim.style.opacity = 0; return; }
+    if (!desktop() || reduced) { cards.forEach(c => { c.style.transform = ""; c.style.width = ""; }); text.style.transform = ""; return; }
     const W = pin.clientWidth, H = pin.clientHeight, cw = (W - 24) / 4, ch = 250;
-    const top = 40, textH = text.offsetHeight;
-    const startTextY = Math.max(top, (H - textH) / 2 - 40);
-    const endTextY = Math.min(top + ch + 64, H - textH - 24);
+    const textH = text.offsetHeight;
+    const textY = Math.max(24, (H - textH) / 2);
+    text.style.transform = `translate3d(0, ${textY}px, 0)`;
+    const rowY = textY + textH / 2 - ch / 2;
     const rect = scene.getBoundingClientRect();
     const total = scene.offsetHeight - innerHeight;
     const p = clamp(-rect.top / total);
-    let flying = 0;
     cards.forEach((c, i) => {
       c.style.width = cw + "px";
-      const t = clamp((p - 0.06 - i * 0.14) / 0.42);
+      const t = clamp((p - 0.05 - i * 0.12) / 0.45);
       const e = ease(t);
-      const x0 = scatter[i] * (W - cw), x1 = i * (cw + 8);
-      const y0 = H + 40, y1 = top;
-      // по вертикали летят быстро, к ряду подтягиваются плавно
-      const y = lerp(y0, y1, 1 - Math.pow(1 - t, 2.2));
-      const x = lerp(x0, x1, ease(clamp((t - 0.35) / 0.65)));
-      c.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${((1 - e) * (i % 2 ? 3 : -3)).toFixed(2)}deg)`;
+      const x = lerp(scatter[i] * (W - cw), i * (cw + 8), ease(clamp((t - 0.3) / 0.7)));
+      const y = lerp(H + 40, rowY, 1 - Math.pow(1 - t, 2.4));
+      c.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${((1 - e) * (i % 2 ? 3 : -3)).toFixed(2)}deg)`;
       c.style.zIndex = 2 + i;
-      if (t > 0 && t < 1) flying = Math.max(flying, Math.sin(Math.PI * Math.min(t, 1)));
     });
-    // затемнение и размытие держатся, пока карточки в полёте
-    const mid = Math.sin(Math.PI * clamp((p - 0.04) / 0.82));
-    const tp = ease(clamp((p - 0.45) / 0.4));
-    text.style.transform = `translate3d(0, ${lerp(startTextY, endTextY, tp)}px, 0)`;
-    text.style.filter = `blur(${(mid * 7).toFixed(2)}px)`;
-    dim.style.opacity = (mid * 0.5).toFixed(3);
   };
   addScroll(update);
 }
@@ -204,9 +203,9 @@ function split(el) {
   const order = chars.map((_, i) => i);
   for (let i = order.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [order[i], order[k]] = [order[k], order[i]]; }
   chars.forEach((c, i) => c.style.setProperty("--i", order[i]));
-  // длинный текст не должен проявляться дольше ~1,2 с
-  const max = el.dataset.split === "h" ? 15 : 5;
-  el.style.setProperty("--step", Math.min(max, 1200 / Math.max(1, chars.length)).toFixed(2) + "ms");
+  // текст проявляется быстро: заголовок за ~0,5 с, абзац за ~0,3 с
+  const h = el.dataset.split === "h";
+  el.style.setProperty("--step", Math.min(h ? 8 : 3, (h ? 420 : 260) / Math.max(1, chars.length)).toFixed(2) + "ms");
   el.setAttribute("aria-label", el.textContent);
   el.classList.add("is-split");
 }
@@ -341,4 +340,63 @@ function initModel() {
   setupReveal();
 }
 
-if (document.body.dataset.page === "model") initModel(); else initHome();
+/* ---------- кнопки: текст перебирается символами при наведении (как в FLYDO) ---------- */
+const GLYPHS = "АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЭЮЯ0123456789#/%+=<>[]";
+function scramble(el, dur = 380) {
+  if (reduced || !el) return;
+  const orig = el.dataset.orig || (el.dataset.orig = el.textContent);
+  if (el._scr) cancelAnimationFrame(el._scr);
+  const t0 = performance.now();
+  const step = now => {
+    const k = clamp((now - t0) / dur);
+    const keep = Math.floor(k * orig.length);
+    el.textContent = [...orig].map((c, i) => (i < keep || c === " " ? c : GLYPHS[(Math.random() * GLYPHS.length) | 0])).join("");
+    if (k < 1) el._scr = requestAnimationFrame(step); else { el.textContent = orig; el._scr = 0; }
+  };
+  el._scr = requestAnimationFrame(step);
+}
+function setupScramble() {
+  const SEL = ".btn, .menu-btn, .nav-list a, .back, .m-list button, .foot-meta a";
+  document.addEventListener("mouseover", e => {
+    const host = e.target.closest(SEL);
+    if (!host || (e.relatedTarget && host.contains(e.relatedTarget))) return;
+    let t = host.matches(".btn") ? $(".t", host) : host.matches(".menu-btn") ? $("span", host) : host;
+    if (host.matches(".nav-list a, .m-list button")) t = host.firstChild && host.firstChild.nodeType === 3 ? wrapFirst(host) : host.firstElementChild;
+    scramble(t);
+  });
+}
+function wrapFirst(btn) {
+  const n = btn.firstChild; if (!n || n.nodeType !== 3) return null;
+  const s = document.createElement("span"); s.className = "nt"; s.textContent = n.textContent; n.replaceWith(s); return s;
+}
+
+/* ---------- буквы førm в подвале вытягиваются под курсором (как у scrib3) ---------- */
+function setupFootLetters() {
+  const svg = $(".foot-logo"); if (!svg) return;
+  // буквы собираются из логотипа в спрайте: F, Ø, R, M
+  if (!svg.children.length) {
+    const d = ($("#logo path") || {}).getAttribute ? $("#logo path").getAttribute("d") : "";
+    const subs = d.split(/(?=M)/).filter(Boolean);
+    [[0], [1, 4], [2, 5], [3]].forEach(g => {
+      const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      p.setAttribute("class", "fl"); p.setAttribute("fill", "currentColor"); p.setAttribute("fill-rule", "evenodd");
+      p.setAttribute("d", g.map(i => subs[i] || "").join(""));
+      svg.appendChild(p);
+    });
+  }
+  if (reduced || matchMedia("(pointer: coarse)").matches) return;
+  const letters = $$(".fl", svg);
+  svg.addEventListener("mousemove", e => {
+    const r = svg.getBoundingClientRect();
+    letters.forEach(l => {
+      const b = l.getBoundingClientRect();
+      const d = (e.clientX - (b.left + b.width / 2)) / r.width;
+      const k = Math.exp(-Math.pow(d / 0.16, 2));
+      l.style.transform = `scale(${(1 + k * 0.06).toFixed(3)}, ${(1 + k * 0.32).toFixed(3)})`;
+    });
+  });
+  svg.addEventListener("mouseleave", () => letters.forEach(l => (l.style.transform = "")));
+}
+
+setupScramble();
+if (document.body.dataset.page === "model") { initModel(); setupFootLetters(); } else initHome();

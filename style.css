@@ -53,15 +53,16 @@ img{display:block;max-width:100%}
 .thumbs img{width:100%;height:100%;object-fit:contain;padding:6px}
 
 /* ===== marquee ===== */
-.marquee{overflow:hidden;white-space:nowrap;margin-top:140px;position:relative}
+.marquee{overflow:hidden;white-space:nowrap;position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);z-index:0}
 .marquee .track{display:inline-flex;gap:.3em;font-family:var(--f-display);font-size:clamp(72px,12.5vw,180px);letter-spacing:-.02em;line-height:1.1;animation:run 30s linear infinite}
 @keyframes run{to{transform:translateX(-50%)}}
 
 /* ===== why: карточки сменяются по горизонтали ===== */
-.why-scene{position:relative;margin-top:56px;height:400vh}
-.why-pin{position:sticky;top:0;height:100svh;overflow:hidden;display:grid;align-items:center}
-.scard{grid-area:1/1;position:relative;display:grid;grid-template-columns:1fr 1fr;gap:8px;height:min(717px,calc(100svh - 24px));background:var(--bg);transform-origin:0 50%;will-change:transform}
+.why-scene{position:relative;margin-top:12px;height:360vh}
+.why-pin{position:sticky;top:0;height:100svh;overflow:hidden;display:grid;align-items:center;margin:0 calc(-1 * var(--gut));padding:0 var(--gut)}
+.scard{grid-area:1/1;position:relative;display:grid;grid-template-columns:1fr 1fr;gap:8px;height:min(717px,calc(100svh - 24px));transform-origin:0 50%;will-change:transform;z-index:1}
 .scard .tile{will-change:transform}
+.scard .tile.panel{background:rgba(236,234,230,.5);-webkit-backdrop-filter:blur(22px) saturate(1.1);backdrop-filter:blur(22px) saturate(1.1)}
 .scard-shade{position:absolute;inset:0;background:var(--ink);opacity:0;pointer-events:none;border-radius:12px;z-index:5}
 .tile{border-radius:12px;position:relative;overflow:hidden;min-height:0}
 .tile.panel{background:var(--panel);padding:32px;display:flex;flex-direction:column;justify-content:space-between}
@@ -77,19 +78,19 @@ img{display:block;max-width:100%}
 .stamp svg{width:32px;height:32px;color:var(--ink)}
 
 /* ===== concept: принципы летят через текст и собираются в ряд над ним ===== */
-.concept-scene{position:relative;margin-top:150px;height:340vh}
+.concept-scene{position:relative;margin-top:24px;height:260vh}
 .concept-pin{position:sticky;top:0;height:100svh;overflow:hidden}
 .concept-text{position:absolute;left:0;right:0;top:0;z-index:1;will-change:transform,filter}
 .concept-text .label{position:absolute;top:6px;left:0}
 .concept-text p{margin:0;font-family:var(--f-display);font-weight:500;font-size:clamp(26px,2.8vw,40px);letter-spacing:-.01em;line-height:1.2;text-indent:clamp(120px,24vw,346px);max-width:31.6em}
 .concept-dim{position:absolute;inset:0 calc(-1 * var(--gut));background:var(--ink);opacity:0;z-index:2;pointer-events:none}
 .pcs{position:absolute;inset:0;pointer-events:none;z-index:3}
-.pc{pointer-events:auto;position:absolute;left:0;top:0;width:calc((100% - 24px)/4);height:250px;background:var(--ink-2);color:var(--cream);border-radius:4px;padding:24px;display:flex;flex-direction:column;justify-content:space-between;will-change:transform}
+.pc{pointer-events:auto;position:absolute;left:0;top:0;width:calc((100% - 24px)/4);height:250px;background:rgba(236,234,230,.5);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:var(--ink);border-radius:4px;padding:24px;display:flex;flex-direction:column;justify-content:space-between;will-change:transform}
 .pc h3{margin:0;font-family:var(--f-display);font-weight:500;font-size:24px;letter-spacing:-.01em}
-.pc p{margin:0;font-size:18px;max-width:15em;color:#cfcac2}
+.pc p{margin:0;font-size:18px;max-width:15em}
 
 /* ===== models ===== */
-.models-scene{position:relative;margin-top:150px;height:400vh}
+.models-scene{position:relative;margin-top:24px;height:320vh}
 .models-pin{position:sticky;top:0;height:100svh;display:grid;align-items:center}
 .models{display:grid;width:100%;grid-template-columns:minmax(0,1fr) minmax(0,604px) minmax(0,1fr);gap:24px;align-items:stretch;min-height:604px}
 .m-left{display:flex;flex-direction:column;justify-content:space-between;gap:32px}
@@ -124,7 +125,7 @@ img{display:block;max-width:100%}
 .btn:hover > *{background:#000}
 
 /* ===== how ===== */
-.how{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:150px}
+.how{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:40px}
 .how .tile{min-height:clamp(420px,49.8vw,717px)}
 .how .panel{background:var(--cream)}
 .how .panel .label{color:var(--ink)}
@@ -141,7 +142,7 @@ img{display:block;max-width:100%}
 .callout img{width:36px;height:39px;object-fit:contain}
 
 /* ===== future ===== */
-.future{margin-top:150px;position:relative}
+.future{margin-top:96px;position:relative}
 .future .label{position:absolute;top:6px;left:0}
 .future > p{margin:0;font-family:var(--f-display);font-weight:500;font-size:clamp(26px,2.8vw,40px);letter-spacing:-.01em;line-height:1.2;text-indent:clamp(120px,24vw,346px);max-width:27.7em}
 .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:24px}
@@ -155,8 +156,9 @@ img{display:block;max-width:100%}
 .card p{margin:0;font-family:var(--f-mono);font-size:13px;line-height:1.3;max-width:28em}
 
 /* ===== footer ===== */
-.foot{margin:80px max(var(--gut), env(safe-area-inset-right, 0px)) 12px max(var(--gut), env(safe-area-inset-left, 0px));background:var(--ink);border-radius:12px;padding:clamp(20px,2.8vw,40px);color:var(--cream)}
-.foot svg{display:block;width:100%;height:auto}
+.foot{margin:64px max(var(--gut), env(safe-area-inset-right, 0px)) 12px max(var(--gut), env(safe-area-inset-left, 0px));background:var(--ink);border-radius:12px;padding:clamp(60px,8vw,110px) clamp(20px,2.8vw,40px) clamp(20px,2.8vw,40px);color:var(--cream)}
+.foot svg{display:block;width:100%;height:auto;overflow:visible}
+.foot .fl{transform-box:fill-box;transform-origin:50% 100%;transition:transform .45s cubic-bezier(.2,.7,.2,1)}
 .foot-meta{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:28px;font-family:var(--f-mono);font-size:13px;color:var(--gray)}
 .foot-meta a:hover{color:var(--cream)}
 
@@ -199,7 +201,7 @@ img{display:block;max-width:100%}
 .sheet .x{position:absolute;top:16px;right:16px;width:40px;height:40px;border-radius:2px;background:var(--chip);display:grid;place-items:center}
 .nav-list{list-style:none;margin:36px 0 0;padding:0;display:flex;flex-direction:column}
 .nav-list a{display:flex;justify-content:space-between;align-items:baseline;padding:14px 0;border-bottom:1px solid var(--chip);font-family:var(--f-display);font-weight:500;font-size:28px;letter-spacing:-.01em}
-.nav-list a span{font-family:var(--f-mono);font-size:13px;color:var(--gray)}
+.nav-list a span:not(.nt){font-family:var(--f-mono);font-size:13px;color:var(--gray)}
 .nav-list a:hover{color:var(--gray)}
 .req-title{font-family:var(--f-display);font-weight:500;font-size:32px;margin:0 0 6px}
 form{display:grid;gap:14px}
@@ -214,10 +216,19 @@ form{display:grid;gap:14px}
 .w{display:inline-block;white-space:nowrap;text-indent:0}
 [data-split="h"].is-split .ch{color:transparent}
 [data-split="p"].is-split .ch{visibility:hidden}
-[data-split="h"].is-split.is-in .ch{animation:flick .16s linear calc(var(--i) * var(--step,15ms)) both}
+[data-split="h"].is-split.is-in .ch{animation:flick .12s linear calc(var(--i) * var(--step,15ms)) both}
 [data-split="p"].is-split.is-in .ch{animation:appear .01s linear calc(var(--i) * var(--step,5ms)) both}
 @keyframes flick{0%{color:transparent}50%{color:inherit}99.9%{color:transparent}to{color:inherit}}
 @keyframes appear{from{visibility:hidden}to{visibility:visible}}
+
+/* ===== кнопки ===== */
+.btn .i svg,.pill .i svg,.menu-btn svg{transition:transform .45s cubic-bezier(.2,.7,.2,1)}
+.btn:hover .i svg{transform:rotate(90deg)}
+.menu-btn:hover svg{transform:rotate(90deg)}
+.sheet .x svg{transition:transform .45s cubic-bezier(.2,.7,.2,1)}
+.sheet .x:hover svg{transform:rotate(90deg)}
+.layer:not([hidden]) .nav-list li{animation:flickBlock .3s linear both}
+@keyframes flickBlock{0%{opacity:0}25%{opacity:1}50%{opacity:.15}75%{opacity:1}100%{opacity:1}}
 
 /* ===== появление ===== */
 .rv{transition:transform .9s cubic-bezier(.2,.7,.2,1),opacity .9s}
@@ -243,16 +254,15 @@ form{display:grid;gap:14px}
   .menu-btn{position:static;transform:none;width:auto;gap:10px}
   .hero .bar .pill .t{display:none}
   .mp-head .pill .t{display:none}
-  .marquee{margin-top:90px}
-  .why-scene{margin-top:32px}
+  .why-scene{margin-top:12px}
   .scard,.scard.flip{grid-template-columns:1fr;grid-template-rows:auto 1fr;height:calc(100svh - 24px);max-height:720px}
   .scard.flip .tile.photo{order:2}
   .scard .tile.panel{padding:24px;gap:24px}
-  .how{grid-template-columns:1fr;margin-top:110px}
+  .how{grid-template-columns:1fr;margin-top:64px}
   .how .tile{min-height:0;aspect-ratio:1/1}
   .how .tile.panel{aspect-ratio:auto;min-height:380px;padding:24px;display:flex;flex-direction:column;justify-content:space-between}
   /* на телефоне сцена с принципами — обычный список */
-  .concept-scene{height:auto;margin-top:110px}
+  .concept-scene{height:auto;margin-top:64px}
   .concept-pin{position:static;height:auto;overflow:visible}
   .concept-text{position:static;transform:none!important;filter:none!important}
   .concept-text .label{position:static;display:block;margin-bottom:16px}
@@ -261,13 +271,13 @@ form{display:grid;gap:14px}
   .pcs{position:static;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:24px;pointer-events:auto}
   .callout{font-size:13px;white-space:normal;max-width:58%;}
   .pc{position:static;width:auto;height:auto;min-height:220px;gap:40px;transform:none!important}
-  .models-scene{height:auto;margin-top:110px}
+  .models-scene{height:auto;margin-top:64px}
   .models-pin{position:static;height:auto}
   .models{grid-template-columns:1fr}
   .ring,.m-right{grid-column:auto;grid-row:auto}
   .m-list{flex-direction:row;flex-wrap:wrap;gap:6px 20px}
   .m-list button{font-size:26px}
-  .future{margin-top:110px}
+  .future{margin-top:64px}
   .future .label{position:static;display:block;margin-bottom:16px}
   .future > p{text-indent:0}
   .cards{grid-template-columns:1fr}

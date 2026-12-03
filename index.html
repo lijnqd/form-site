@@ -40,19 +40,12 @@
     <button class="menu-btn" data-open="menu"><span>Меню</span><svg width="16" height="16"><use href="#i-menu"/></svg></button>
   </div>
   <h1><span class="ln"><span>Дом, который принимает</span></span><span class="ln"><span>форму вашей жизни</span></span></h1>
-  <div class="thumbs" role="group" aria-label="Модели">
-    <button aria-pressed="true" data-model="22" aria-label="førm 22"><img src="module-22.webp" alt=""></button>
-    <button aria-pressed="false" data-model="35" aria-label="førm 35"><img src="module-35.webp" alt=""></button>
-    <button aria-pressed="false" data-model="36" aria-label="førm 36"><img src="module-36.webp" alt=""></button>
-    <button aria-pressed="false" data-model="55" aria-label="førm 55"><img src="module-55.webp" alt=""></button>
-  </div>
 </section>
 
-<div class="marquee" id="why" aria-hidden="true"><div class="track"><span>Почему førm?</span><span>Почему førm?</span><span>Почему førm?</span><span>Почему førm?</span></div></div>
-
 <main class="wrap">
-  <section class="why-scene" aria-label="Почему førm">
+  <section class="why-scene" id="why" aria-label="Почему førm">
     <div class="why-pin">
+    <div class="marquee" aria-hidden="true"><div class="track"><span>Почему førm?</span><span>Почему førm?</span><span>Почему førm?</span><span>Почему førm?</span></div></div>
     <article class="scard">
       <div class="tile panel cut">
         <div class="slide-top"><h2 data-split="h">Собираем на роботизированной линии за 3 месяца</h2><span class="ctr">01/04</span></div>
@@ -156,7 +149,7 @@
 </main>
 
 <footer class="foot">
-  <svg viewBox="0 0 936 205" role="img" aria-label="førm"><use href="#logo"/></svg>
+  <svg class="foot-logo" viewBox="0 0 936 205" role="img" aria-label="førm"></svg>
   <div class="foot-meta"><span>Автономные модульные дома</span><span>Автономия · Интеллект · Мобильность</span><span>© førm, 2026</span></div>
 </footer>
 <div class="layer" id="menu" hidden>
@@ -169,7 +162,6 @@
       <li><a href="index.html#models">Модели <span>22 · 35 · 36 · 55</span></a></li>
       <li><a href="index.html#how">Как устроен дом</a></li>
       <li><a href="index.html#future">Дальше — посёлки</a></li>
-      <li><span>Автономия · Интеллект · Мобильность</span></li>
     </ul>
   </div>
 </div>
