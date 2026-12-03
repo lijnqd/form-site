@@ -1,36 +1,56 @@
 /* førm — логика сайта. Данные моделей — ниже, в MODELS */
 
-const DESC = "Этот жилой модуль оснащён встроенной солнечной электростанцией, умными системами безопасности и адаптивным нейромодулем.";
+const EN = document.documentElement.lang === "en";
+const L = (ru, en) => (EN ? en : ru);
+const MODEL_PAGE = L("model.html", "model-en.html");
+
+const DESC = L("Этот жилой модуль оснащён встроенной солнечной электростанцией, умными системами безопасности и адаптивным нейромодулем.",
+  "This living module comes with a built-in solar power station, smart security systems and an adaptive neuro-module.");
+const VERANDA_DESC = L("Модуль с открытой верандой. Встроенная солнечная электростанция, умные системы безопасности и адаптивный нейромодуль.",
+  "A module with an open veranda. Built-in solar power station, smart security systems and an adaptive neuro-module.");
+const ROOMS = L(["студия", "кухня", "санузел", "техническая зона"], ["studio", "kitchen", "bathroom", "utility area"]);
+const VERANDA = L("веранда", "veranda");
+const m2 = v => L(`${v} м²`, `${v.replace(",", ".")} m²`);
+const metres = v => L(`${v} м`, `${v.replace(/,/g, ".")} m`);
+const usd = n => { const g = s => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, s); return L(`${g(" ")} $`, `$${g(",")}`); };
+const about = v => L(`около ${m2(v)}`, `about ${m2(v)}`);
+
 const MODELS = {
   "22": {
-    name: "førm 22", price: "60 000 $", area: "22,7 м²", size: "6,5 × 3,5 × 3 м", areaFull: "около 22,7 м²", desc: DESC,
-    rooms: ["студия", "кухня", "санузел", "техническая зона"],
-    img: "module-22.webp", plan: "plan-22.webp", dims: { w: "6,5 м", h: [["3,5 м", 3.5]] },
+    name: "førm 22", price: usd(60000), area: m2("22,7"), size: metres("6,5 × 3,5 × 3"), areaFull: about("22,7"), desc: DESC,
+    rooms: ROOMS,
+    img: "module-22.webp", plan: "plan-22.webp", dims: { w: metres("6,5"), h: [[metres("3,5"), 3.5]] },
     zones: ["bed", "kitchen", "bath", "living"]
   },
   "35": {
-    name: "førm 35", price: "66 000 $", area: "35,75 м²", size: "6,5 × 5,5 × 3 м", areaFull: "около 35,75 м²",
-    desc: "Модуль с открытой верандой. Встроенная солнечная электростанция, умные системы безопасности и адаптивный нейромодуль.",
-    rooms: ["студия", "кухня", "санузел", "техническая зона", "веранда"],
-    img: "module-35.webp", plan: "plan-35.webp", dims: { w: "6,5 м", h: [["3,5 м", 3.5], ["2 м", 2]] },
+    name: "førm 35", price: usd(66000), area: m2("35,75"), size: metres("6,5 × 5,5 × 3"), areaFull: about("35,75"), desc: VERANDA_DESC,
+    rooms: [...ROOMS, VERANDA],
+    img: "module-35.webp", plan: "plan-35.webp", dims: { w: metres("6,5"), h: [[metres("3,5"), 3.5], [metres("2"), 2]] },
     zones: ["bed", "kitchen", "bath", "living", "veranda"]
   },
   "36": {
-    name: "førm 36", price: "66 000 $", area: "36 м²", size: "10 × 3,5 × 3 м", areaFull: "около 36 м²", desc: DESC,
-    rooms: ["студия", "кухня", "санузел", "техническая зона"],
-    img: "module-36.webp", plan: "plan-36.webp", dims: { w: "10 м", h: [["3,5 м", 3.5]] },
+    name: "førm 36", price: usd(66000), area: m2("36"), size: metres("10 × 3,5 × 3"), areaFull: about("36"), desc: DESC,
+    rooms: ROOMS,
+    img: "module-36.webp", plan: "plan-36.webp", dims: { w: metres("10"), h: [[metres("3,5"), 3.5]] },
     zones: ["bed", "kitchen", "bath", "living"]
   },
   "55": {
-    name: "førm 55", price: "130 000 $", area: "55 м²", size: "10 × 5,5 × 3 м", areaFull: "около 55 м²",
-    desc: "Самый большой модуль, с открытой верандой. Встроенная солнечная электростанция, умные системы безопасности и адаптивный нейромодуль.",
-    rooms: ["студия", "кухня", "санузел", "техническая зона", "веранда"],
-    img: "module-55.webp", plan: "plan-55.webp", dims: { w: "10 м", h: [["3,5 м", 3.5], ["2 м", 2]] },
+    name: "førm 55", price: usd(130000), area: m2("55"), size: metres("10 × 5,5 × 3"), areaFull: about("55"),
+    desc: L("Самый большой модуль, с открытой верандой. Встроенная солнечная электростанция, умные системы безопасности и адаптивный нейромодуль.",
+      "Our largest module, with an open veranda. Built-in solar power station, smart security systems and an adaptive neuro-module."),
+    rooms: [...ROOMS, VERANDA],
+    img: "module-55.webp", plan: "plan-55.webp", dims: { w: metres("10"), h: [[metres("3,5"), 3.5], [metres("2"), 2]] },
     zones: ["bed", "kitchen", "bath", "living", "veranda"]
   }
 };
 const ORDER = ["22", "35", "36", "55"];
-const ZONES = {
+const ZONES = EN ? {
+  bed: ["Bedroom", "A cozy space to rest"],
+  kitchen: ["Kitchen", "Everything within reach"],
+  bath: ["Bathroom", "Compact and functional"],
+  living: ["Living room", "Room to live and get together"],
+  veranda: ["Veranda", "An open-air spot to unwind"]
+} : {
   bed: ["Спальня", "Уютное пространство для отдыха"],
   kitchen: ["Кухня", "Всё необходимое под рукой"],
   bath: ["Ванная", "Компактная и функциональная"],
@@ -38,9 +58,9 @@ const ZONES = {
   veranda: ["Веранда", "Пространство для отдыха на свежем воздухе"]
 };
 const SENSORS = [
-  { x: 43.9, y: 26.4, t: "Датчик качества воздуха" },
-  { x: 30.5, y: 28.6, t: "Датчик присутствия mmWave" },
-  { x: 84.1, y: 61.5, t: "Дым, пожар и температура" }
+  { x: 43.9, y: 26.4, t: L("Датчик качества воздуха", "Air quality sensor") },
+  { x: 30.5, y: 28.6, t: L("Датчик присутствия mmWave", "mmWave presence sensor") },
+  { x: 84.1, y: 61.5, t: L("Дым, пожар и температура", "Smoke, fire and temperature") }
 ];
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -89,7 +109,6 @@ function initHome() {
   setupConcept();
   setupModelsScroll();
   setupReveal();
-  setupFootLetters();
 }
 
 /* карточки «Почему førm»: секция закреплена; первая карточка поднимается снизу поверх заголовка
@@ -256,7 +275,7 @@ function pick(id, fromScroll) {
   });
   {
     const img = new Image();
-    img.src = m.img; img.alt = "Модуль " + m.name; img.className = "in";
+    img.src = m.img; img.alt = L("Модуль ", "Module ") + m.name; img.className = "in";
     img.style.transform = `translateX(${dir * 14}%) scale(.86)`;
     box.appendChild(img);
     requestAnimationFrame(() => requestAnimationFrame(() => { img.classList.remove("in"); img.style.transform = ""; }));
@@ -269,7 +288,7 @@ function pick(id, fromScroll) {
     $("#m-name").textContent = m.name;
     $("#m-desc").textContent = m.desc;
     $("#m-chips").innerHTML = `<span class="chip">${m.area}</span><span class="chip">${m.price}</span>`;
-    more.setAttribute("href", `model.html?m=${id}`);
+    more.setAttribute("href", `${MODEL_PAGE}?m=${id}`);
     info.classList.remove("swap");
     $("#m-name").dataset.split = "h"; $("#m-desc").dataset.split = "p";
     replay($("#m-name")); replay($("#m-desc"));
@@ -307,19 +326,19 @@ function initModel() {
       <h1>${m.name.replace("førm", "FØRM")}</h1>
       <div class="pair" style="margin-top:20px">
         <p class="mono" style="margin:0;line-height:1.25">${m.desc}</p>
-        <div class="kv"><div class="k">Цена</div><div class="v">${m.price}</div></div>
+        <div class="kv"><div class="k">${L("Цена", "Price")}</div><div class="v">${m.price}</div></div>
       </div>
-      <h2>Характеристики</h2>
+      <h2>${L("Характеристики", "Specifications")}</h2>
       <div class="pair">
         <div style="display:grid;gap:32px">
-          <div class="kv"><div class="k">Размер модуля</div><div class="v">${m.size}</div></div>
-          <div class="kv"><div class="k">Общая площадь</div><div class="v">${m.areaFull}</div></div>
+          <div class="kv"><div class="k">${L("Размер модуля", "Module size")}</div><div class="v">${m.size}</div></div>
+          <div class="kv"><div class="k">${L("Общая площадь", "Total area")}</div><div class="v">${m.areaFull}</div></div>
         </div>
-        <div class="kv"><div class="k">Количество комнат</div><ul>${m.rooms.map(r => `<li>${r}</li>`).join("")}</ul></div>
+        <div class="kv"><div class="k">${L("Количество комнат", "Rooms")}</div><ul>${m.rooms.map(r => `<li>${r}</li>`).join("")}</ul></div>
       </div>
-      <h2>Планировка</h2>
+      <h2>${L("Планировка", "Floor plan")}</h2>
       <div class="plan-wrap">
-        <img src="${m.plan}" alt="Планировка ${m.name}">
+        <img src="${m.plan}" alt="${L("Планировка", "Floor plan of")} ${m.name}">
         <div class="dim-v">${m.dims.h.map(([t, f]) => `<span style="--f:${f / total}">${t}</span>`).join("")}</div>
         <div class="dim-h">${m.dims.w}</div>
       </div>
@@ -327,21 +346,21 @@ function initModel() {
     </div>
     <div class="mp-right">
       <div class="stage cut">
-        <img src="${m.img}" alt="Модуль ${m.name}">
+        <img src="${m.img}" alt="${L("Модуль", "Module")} ${m.name}">
         <span class="swatch-name" id="sw-name">Titanium Silver</span>
-        <div class="swatches" role="group" aria-label="Цвет корпуса">
+        <div class="swatches" role="group" aria-label="${L("Цвет корпуса", "Body colour")}">
           <button style="background:#aaa49a" aria-pressed="true" data-sw="Titanium Silver" aria-label="Titanium Silver"></button>
           <button style="background:#141414" aria-pressed="false" data-sw="Obsidian Black" aria-label="Obsidian Black"></button>
           <button style="background:#fff;border:1px solid #282626" aria-pressed="false" data-sw="Glacier White" aria-label="Glacier White"></button>
         </div>
       </div>
-      <a class="btn" href="model.html?m=${next}"><span class="t">Следующая модель</span><span class="i"><svg width="16" height="16"><use href="#i-plus"/></svg></span></a>
+      <a class="btn" href="${MODEL_PAGE}?m=${next}"><span class="t">${L("Следующая модель", "Next model")}</span><span class="i"><svg width="16" height="16"><use href="#i-plus"/></svg></span></a>
     </div>`;
   setupReveal();
 }
 
 /* ---------- кнопки: текст перебирается символами при наведении (как в FLYDO) ---------- */
-const GLYPHS = "АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЭЮЯ0123456789#/%+=<>[]";
+const GLYPHS = L("АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЭЮЯ", "ABCDEFGHIJKLMNOPQRSTUVWXYZ") + "0123456789#/%+=<>[]";
 function scramble(el, dur = 380) {
   if (reduced || !el) return;
   const orig = el.dataset.orig || (el.dataset.orig = el.textContent);
@@ -370,33 +389,8 @@ function wrapFirst(btn) {
   const s = document.createElement("span"); s.className = "nt"; s.textContent = n.textContent; n.replaceWith(s); return s;
 }
 
-/* ---------- буквы førm в подвале вытягиваются под курсором (как у scrib3) ---------- */
-function setupFootLetters() {
-  const svg = $(".foot-logo"); if (!svg) return;
-  // буквы собираются из логотипа в спрайте: F, Ø, R, M
-  if (!svg.children.length) {
-    const d = ($("#logo path") || {}).getAttribute ? $("#logo path").getAttribute("d") : "";
-    const subs = d.split(/(?=M)/).filter(Boolean);
-    [[0], [1, 4], [2, 5], [3]].forEach(g => {
-      const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      p.setAttribute("class", "fl"); p.setAttribute("fill", "currentColor"); p.setAttribute("fill-rule", "evenodd");
-      p.setAttribute("d", g.map(i => subs[i] || "").join(""));
-      svg.appendChild(p);
-    });
-  }
-  if (reduced || matchMedia("(pointer: coarse)").matches) return;
-  const letters = $$(".fl", svg);
-  svg.addEventListener("mousemove", e => {
-    const r = svg.getBoundingClientRect();
-    letters.forEach(l => {
-      const b = l.getBoundingClientRect();
-      const d = (e.clientX - (b.left + b.width / 2)) / r.width;
-      const k = Math.exp(-Math.pow(d / 0.16, 2));
-      l.style.transform = `scale(${(1 + k * 0.06).toFixed(3)}, ${(1 + k * 0.32).toFixed(3)})`;
-    });
-  });
-  svg.addEventListener("mouseleave", () => letters.forEach(l => (l.style.transform = "")));
-}
-
 setupScramble();
-if (document.body.dataset.page === "model") { initModel(); setupFootLetters(); } else initHome();
+/* переключатель языка сохраняет модель на странице модели */
+$$(".lang-btn").forEach(a => { if (document.body.dataset.page === "model") a.href = L("model-en.html", "model.html") + location.search; });
+
+if (document.body.dataset.page === "model") initModel(); else initHome();
