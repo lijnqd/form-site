@@ -7,14 +7,14 @@ const MODELS = {
     name: "førm 22", price: "60 000 $", area: "22,7 м²", size: "6,5 × 3,5 × 3 м", areaFull: "около 22,7 м²",
     desc: "Этот жилой модуль оснащён встроенной солнечной электростанцией, умными системами безопасности и адаптивным нейромодулем.",
     rooms: ["студия", "кухня", "санузел", "техническая зона"],
-    img: "img/module-22.webp", plan: "img/plan-22.webp", dims: { w: "6,5 м", h: [["3,5 м", 3.5]] },
+    img: "module-22.webp", plan: "plan-22.webp", dims: { w: "6,5 м", h: [["3,5 м", 3.5]] },
     zones: ["bed", "kitchen", "bath", "living"]
   },
   "35": {
     name: "førm 35", price: "66 000 $", area: "35,75 м²", size: "6,5 × 5,5 × 3 м", areaFull: "около 35,75 м²",
     desc: "Модуль с открытой верандой. Встроенная солнечная электростанция, умные системы безопасности и адаптивный нейромодуль.",
     rooms: ["студия", "кухня", "санузел", "техническая зона", "веранда"],
-    img: "img/module-35.webp", plan: "img/plan-35.webp", dims: { w: "6,5 м", h: [["3,5 м", 3.5], ["2 м", 2]] },
+    img: "module-35.webp", plan: "plan-35.webp", dims: { w: "6,5 м", h: [["3,5 м", 3.5], ["2 м", 2]] },
     zones: ["bed", "kitchen", "bath", "living", "veranda"]
   },
   "27": { name: "førm 27", soon: true }
@@ -67,7 +67,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") closeLayers(
 const form = $("#req-form");
 if (form) {
   const note = $("#req-note");
-  if (!FORM_ENDPOINT) note.textContent = "Отправка заявок пока не подключена: впишите адрес формы в js/main.js.";
+  if (!FORM_ENDPOINT) note.textContent = "Отправка заявок пока не подключена: впишите адрес формы в main.js.";
   form.addEventListener("submit", async e => {
     e.preventDefault();
     if (!FORM_ENDPOINT) { note.textContent = "Форма работает в демо-режиме: заявка никуда не ушла."; return; }
