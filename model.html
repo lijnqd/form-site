@@ -33,14 +33,13 @@
   <div class="bar">
     <a class="logo" href="index.html" aria-label="førm, на главную"><svg viewBox="0 0 936 205"><use href="#logo"/></svg></a>
     <button class="menu-btn" data-open="menu"><span>Меню</span><svg width="16" height="16"><use href="#i-menu"/></svg></button>
-    <button class="pill" data-open="request" aria-label="Оставить заявку"><span class="t">Оставить заявку</span><span class="i"><svg width="16" height="16"><use href="#i-plus"/></svg></span></button>
   </div>
   <a class="back" href="index.html">[&lt;] На главную</a>
   <div class="mp" id="mp"></div>
 </div>
 <footer class="foot">
   <svg viewBox="0 0 936 205" role="img" aria-label="førm"><use href="#logo"/></svg>
-  <div class="foot-meta"><span>Автономные модульные дома</span><a href="#" data-open="request">Оставить заявку</a><span>© førm, 2026</span></div>
+  <div class="foot-meta"><span>Автономные модульные дома</span><span>Автономия · Интеллект · Мобильность</span><span>© førm, 2026</span></div>
 </footer>
 <div class="layer" id="menu" hidden>
   <div class="sheet cut" role="dialog" aria-modal="true" aria-label="Меню">
@@ -49,34 +48,11 @@
       <li><a href="index.html#top">Главная <span>førm</span></a></li>
       <li><a href="index.html#why">Почему førm</a></li>
       <li><a href="index.html#concept">Концепт</a></li>
-      <li><a href="index.html#models">Модели <span>22 · 35 · 27</span></a></li>
+      <li><a href="index.html#models">Модели <span>22 · 35 · 36 · 55</span></a></li>
       <li><a href="index.html#how">Как устроен дом</a></li>
       <li><a href="index.html#future">Дальше — посёлки</a></li>
-      <li><a href="#" data-open="request">Оставить заявку</a></li>
+      <li><span>Автономия · Интеллект · Мобильность</span></li>
     </ul>
-  </div>
-</div>
-<div class="layer" id="request" hidden>
-  <div class="sheet cut" role="dialog" aria-modal="true" aria-labelledby="req-title">
-    <button class="x" data-close aria-label="Закрыть"><svg width="16" height="16"><use href="#i-x"/></svg></button>
-    <div id="req-form-wrap">
-      <h2 id="req-title" class="req-title">Ваш førm</h2>
-      <p style="margin:0 0 22px;font-size:16px;max-width:26em">Оставьте контакты. Расскажем про сроки и посчитаем доставку до вашего участка.</p>
-      <form id="req-form">
-        <div class="field"><label for="f-name">Имя</label><input id="f-name" name="name" autocomplete="name" required></div>
-        <div class="field"><label for="f-contact">Телефон или почта</label><input id="f-contact" name="contact" required></div>
-        <div class="field"><label for="f-model">Модель</label>
-          <select id="f-model" name="model"><option>førm 22</option><option>førm 35</option><option>førm 27</option><option>Пока не знаю</option></select></div>
-        <div class="field"><label for="f-place">Где планируете поставить дом</label><input id="f-place" name="place"></div>
-        <div class="field"><label for="f-comment">Комментарий</label><textarea id="f-comment" name="comment"></textarea></div>
-        <button class="btn" type="submit"><span class="t">Отправить заявку</span><span class="i"><svg width="16" height="16"><use href="#i-plus"/></svg></span></button>
-        <p class="note" id="req-note"></p>
-      </form>
-    </div>
-    <div id="req-done" hidden>
-      <p class="sent" style="margin:24px 0 8px">Спасибо, заявка у нас</p>
-      <p class="note">Свяжемся с вами в ближайшее время.</p>
-    </div>
   </div>
 </div>
 <script src="main.js"></script>

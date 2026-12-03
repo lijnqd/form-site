@@ -1,11 +1,9 @@
-/* førm — логика сайта
-   Чтобы заявки уходили на почту, вставьте адрес формы (например Formspree: https://formspree.io/f/xxxxxx) */
-const FORM_ENDPOINT = "";
+/* førm — логика сайта. Данные моделей — ниже, в MODELS */
 
+const DESC = "Этот жилой модуль оснащён встроенной солнечной электростанцией, умными системами безопасности и адаптивным нейромодулем.";
 const MODELS = {
   "22": {
-    name: "førm 22", price: "60 000 $", area: "22,7 м²", size: "6,5 × 3,5 × 3 м", areaFull: "около 22,7 м²",
-    desc: "Этот жилой модуль оснащён встроенной солнечной электростанцией, умными системами безопасности и адаптивным нейромодулем.",
+    name: "førm 22", price: "60 000 $", area: "22,7 м²", size: "6,5 × 3,5 × 3 м", areaFull: "около 22,7 м²", desc: DESC,
     rooms: ["студия", "кухня", "санузел", "техническая зона"],
     img: "module-22.webp", plan: "plan-22.webp", dims: { w: "6,5 м", h: [["3,5 м", 3.5]] },
     zones: ["bed", "kitchen", "bath", "living"]
@@ -17,9 +15,21 @@ const MODELS = {
     img: "module-35.webp", plan: "plan-35.webp", dims: { w: "6,5 м", h: [["3,5 м", 3.5], ["2 м", 2]] },
     zones: ["bed", "kitchen", "bath", "living", "veranda"]
   },
-  "27": { name: "førm 27", soon: true }
+  "36": {
+    name: "førm 36", price: "66 000 $", area: "36 м²", size: "10 × 3,5 × 3 м", areaFull: "около 36 м²", desc: DESC,
+    rooms: ["студия", "кухня", "санузел", "техническая зона"],
+    img: "module-36.webp", plan: "plan-36.webp", dims: { w: "10 м", h: [["3,5 м", 3.5]] },
+    zones: ["bed", "kitchen", "bath", "living"]
+  },
+  "55": {
+    name: "førm 55", price: "130 000 $", area: "55 м²", size: "10 × 5,5 × 3 м", areaFull: "около 55 м²",
+    desc: "Самый большой модуль, с открытой верандой. Встроенная солнечная электростанция, умные системы безопасности и адаптивный нейромодуль.",
+    rooms: ["студия", "кухня", "санузел", "техническая зона", "веранда"],
+    img: "module-55.webp", plan: "plan-55.webp", dims: { w: "10 м", h: [["3,5 м", 3.5], ["2 м", 2]] },
+    zones: ["bed", "kitchen", "bath", "living", "veranda"]
+  }
 };
-const ORDER = ["22", "35", "27"];
+const ORDER = ["22", "35", "36", "55"];
 const ZONES = {
   bed: ["Спальня", "Уютное пространство для отдыха"],
   kitchen: ["Кухня", "Всё необходимое под рукой"],
@@ -53,32 +63,15 @@ document.addEventListener("click", e => {
   else if (t.hasAttribute("data-close")) closeLayers();
   else if (t.matches(".nav-list a")) closeLayers();
   else if (t.dataset.go) { e.preventDefault(); const el = document.getElementById(t.dataset.go); el && el.scrollIntoView({ behavior: reduced ? "auto" : "smooth" }); }
-  else if (t.dataset.pick) pick(t.dataset.pick);
+  else if (t.dataset.pick) scrollToModel(t.dataset.pick);
   else if (t.dataset.model) {
     $$(".thumbs [data-model]").forEach(b => b.setAttribute("aria-pressed", String(b === t)));
-    pick(t.dataset.model);
-    $("#models").scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
+    scrollToModel(t.dataset.model);
   }
   else if (t.dataset.hot) hot(+t.dataset.hot, t);
   else if (t.dataset.sw) { $$("[data-sw]").forEach(b => b.setAttribute("aria-pressed", String(b === t))); $("#sw-name").textContent = t.dataset.sw; }
 });
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeLayers(); });
-
-const form = $("#req-form");
-if (form) {
-  const note = $("#req-note");
-  if (!FORM_ENDPOINT) note.textContent = "Отправка заявок пока не подключена: впишите адрес формы в main.js.";
-  form.addEventListener("submit", async e => {
-    e.preventDefault();
-    if (!FORM_ENDPOINT) { note.textContent = "Форма работает в демо-режиме: заявка никуда не ушла."; return; }
-    note.textContent = "Отправляем…";
-    try {
-      const r = await fetch(FORM_ENDPOINT, { method: "POST", body: new FormData(form), headers: { Accept: "application/json" } });
-      if (!r.ok) throw new Error(r.status);
-      $("#req-form-wrap").hidden = true; $("#req-done").hidden = false; form.reset();
-    } catch (err) { note.textContent = "Не получилось отправить. Проверьте соединение и попробуйте ещё раз."; }
-  });
-}
 
 /* ---------- главная ---------- */
 function initHome() {
@@ -92,58 +85,147 @@ function initHome() {
     }
     g.innerHTML = s;
   }
+  setupSplit();
   setupStack();
   setupConcept();
+  setupModelsScroll();
   setupReveal();
 }
 
-/* карточки «Почему førm»: каждая следующая наезжает на предыдущую */
+/* карточки «Почему førm»: секция закреплена, следующая карточка въезжает справа поверх предыдущей */
 function setupStack() {
-  const cards = $$(".scard");
-  if (!cards.length || reduced) return;
+  const scene = $(".why-scene");
+  if (!scene) return;
+  const cards = $$(".scard", scene);
+  cards.forEach((c, i) => { c.style.zIndex = i + 1; const sh = document.createElement("div"); sh.className = "scard-shade"; c.appendChild(sh); });
+  const n = cards.length;
   const update = () => {
+    const rect = scene.getBoundingClientRect();
+    const total = scene.offsetHeight - innerHeight;
+    const p = clamp(-rect.top / total) * (n - 1); // 0..n-1
     cards.forEach((c, i) => {
-      const next = cards[i + 1];
-      if (!next) { c.style.transform = ""; c.style.filter = ""; return; }
-      const h = c.offsetHeight;
-      const covered = clamp(1 - (next.getBoundingClientRect().top - 12) / h);
-      c.style.transform = `scale(${1 - covered * 0.06})`;
-      c.style.filter = `brightness(${1 - covered * 0.35})`;
+      const s = i === 0 ? 1 : ease(clamp(p - (i - 1) - 0.15, 0, 0.7) / 0.7); // въезд карточки i
+      const cover = i < n - 1 ? ease(clamp(p - i - 0.15, 0, 0.7) / 0.7) : 0; // её закрывает следующая
+      const tiles = $$(".tile", c);
+      if (reduced) { c.style.transform = `translate3d(${(1 - s) * 100}%,0,0)`; return; }
+      c.style.transform = `translate3d(${(1 - s) * 104}%,0,0) scale(${1 - cover * 0.08})`;
+      // второй тайл чуть отстаёт — получается сдвиг слоёв, как в референсе
+      tiles.forEach((t, k) => { t.style.transform = `translate3d(${(1 - s) * (k ? 22 : 0)}%,0,0)`; });
+      $(".scard-shade", c).style.opacity = (cover * 0.45).toFixed(3);
+      if (s > 0.55) reveal(c); else hide(c);
     });
   };
   addScroll(update);
 }
 
-/* принципы: лесенка → едут через текст → собираются в ряд над текстом */
+/* принципы: текст закреплён, экран темнеет, карточки по очереди вылетают снизу
+   из разных мест, пролетают через текст и встают в ряд над ним; текст уходит под ряд и проясняется */
 function setupConcept() {
   const scene = $(".concept-scene");
   if (!scene) return;
-  const pin = $(".concept-pin", scene), text = $(".concept-text", scene), cards = $$(".pc", scene);
+  const pin = $(".concept-pin", scene), text = $(".concept-text", scene), dim = $(".concept-dim", scene), cards = $$(".pc", scene);
+  const scatter = [0.06, 0.62, 0.3, 0.84]; // откуда вылетает каждая карточка (доля ширины)
   const update = () => {
-    if (!desktop() || reduced) { cards.forEach(c => (c.style.transform = "")); text.style.transform = ""; text.style.filter = ""; text.style.opacity = ""; return; }
-    const W = pin.clientWidth, cw = (W - 24) / 4, ch = 250;
-    cards.forEach(c => { c.style.width = cw + "px"; });
-    const top = 40;
-    const textH = text.offsetHeight;
-    const startBase = top + textH + 56;
-    const endText = top + ch + 56;
+    if (!desktop() || reduced) { cards.forEach(c => { c.style.transform = ""; c.style.width = ""; }); text.style.transform = ""; text.style.filter = ""; if (dim) dim.style.opacity = 0; return; }
+    const W = pin.clientWidth, H = pin.clientHeight, cw = (W - 24) / 4, ch = 250;
+    const top = 40, textH = text.offsetHeight;
+    const startTextY = Math.max(top, (H - textH) / 2 - 40);
+    const endTextY = Math.min(top + ch + 64, H - textH - 24);
     const rect = scene.getBoundingClientRect();
     const total = scene.offsetHeight - innerHeight;
     const p = clamp(-rect.top / total);
+    let flying = 0;
     cards.forEach((c, i) => {
-      const t = ease(clamp((p - i * 0.07) / 0.5));
-      const y = lerp(startBase + i * 140, top, t);
-      c.style.transform = `translate3d(${i * (cw + 8)}px, ${y}px, 0)`;
+      c.style.width = cw + "px";
+      const t = clamp((p - 0.06 - i * 0.14) / 0.42);
+      const e = ease(t);
+      const x0 = scatter[i] * (W - cw), x1 = i * (cw + 8);
+      const y0 = H + 40, y1 = top;
+      // по вертикали летят быстро, к ряду подтягиваются плавно
+      const y = lerp(y0, y1, 1 - Math.pow(1 - t, 2.2));
+      const x = lerp(x0, x1, ease(clamp((t - 0.35) / 0.65)));
+      c.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${((1 - e) * (i % 2 ? 3 : -3)).toFixed(2)}deg)`;
       c.style.zIndex = 2 + i;
+      if (t > 0 && t < 1) flying = Math.max(flying, Math.sin(Math.PI * Math.min(t, 1)));
     });
-    const tp = ease(clamp((p - 0.1) / 0.55));
-    const mid = Math.sin(Math.PI * clamp((p - 0.03) / 0.7));
-    text.style.transform = `translate3d(0, ${lerp(top, endText, tp)}px, 0)`;
-    text.style.filter = `blur(${(mid * 6).toFixed(2)}px)`;
-    text.style.opacity = (1 - mid * 0.45).toFixed(3);
+    // затемнение и размытие держатся, пока карточки в полёте
+    const mid = Math.sin(Math.PI * clamp((p - 0.04) / 0.82));
+    const tp = ease(clamp((p - 0.45) / 0.4));
+    text.style.transform = `translate3d(0, ${lerp(startTextY, endTextY, tp)}px, 0)`;
+    text.style.filter = `blur(${(mid * 7).toFixed(2)}px)`;
+    dim.style.opacity = (mid * 0.5).toFixed(3);
   };
   addScroll(update);
 }
+
+/* модели листаются скроллом: секция закреплена, каждая треть прокрутки — своя модель */
+function setupModelsScroll() {
+  const scene = $(".models-scene");
+  if (!scene) return;
+  const update = () => {
+    if (!desktop()) return;
+    const rect = scene.getBoundingClientRect();
+    const total = scene.offsetHeight - innerHeight;
+    const p = clamp(-rect.top / total);
+    $("#ticks").style.transform = `rotate(${(p * 150).toFixed(2)}deg)`;
+    const idx = Math.min(ORDER.length - 1, Math.floor(p * ORDER.length));
+    if (ORDER[idx] !== current) pick(ORDER[idx], true);
+  };
+  addScroll(update);
+}
+function scrollToModel(id) {
+  const scene = $(".models-scene");
+  if (!scene || !desktop()) { pick(id); scene && scene.scrollIntoView({ behavior: reduced ? "auto" : "smooth" }); return; }
+  const total = scene.offsetHeight - innerHeight;
+  const idx = ORDER.indexOf(id);
+  scrollTo({ top: scene.offsetTop + total * (idx + 0.5) / ORDER.length, behavior: reduced ? "auto" : "smooth" });
+}
+
+/* ---------- буквы вспыхивают в случайном порядке (как на myrefactory.com) ---------- */
+function split(el) {
+  if (el.classList.contains("is-split")) return;
+  const chars = [];
+  const walk = node => {
+    [...node.childNodes].forEach(ch => {
+      if (ch.nodeType === 3) {
+        const frag = document.createDocumentFragment();
+        ch.textContent.split(/(\s+)/).forEach(part => {
+          if (!part) return;
+          if (/^\s+$/.test(part)) { frag.appendChild(document.createTextNode(part)); return; }
+          const w = document.createElement("span"); w.className = "w";
+          [...part].forEach(c => { const s = document.createElement("span"); s.className = "ch"; s.textContent = c; w.appendChild(s); chars.push(s); });
+          frag.appendChild(w);
+        });
+        ch.replaceWith(frag);
+      } else if (ch.nodeType === 1) walk(ch);
+    });
+  };
+  walk(el);
+  const order = chars.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [order[i], order[k]] = [order[k], order[i]]; }
+  chars.forEach((c, i) => c.style.setProperty("--i", order[i]));
+  // длинный текст не должен проявляться дольше ~1,2 с
+  const max = el.dataset.split === "h" ? 15 : 5;
+  el.style.setProperty("--step", Math.min(max, 1200 / Math.max(1, chars.length)).toFixed(2) + "ms");
+  el.setAttribute("aria-label", el.textContent);
+  el.classList.add("is-split");
+}
+function reveal(root) { $$("[data-split]", root).forEach(el => el.classList.add("is-in")); }
+function hide(root) { $$("[data-split]", root).forEach(el => el.classList.remove("is-in")); }
+function setupSplit() {
+  if (reduced) return;
+  const els = $$("[data-split]");
+  els.forEach(split);
+  if (!("IntersectionObserver" in window)) { els.forEach(el => el.classList.add("is-in")); return; }
+  const io = new IntersectionObserver(es => es.forEach(en => {
+    const el = en.target;
+    if (el.closest(".scard")) return; // карточки «почему» проявляются при въезде
+    if (en.isIntersecting) el.classList.add("is-in");
+    else if (en.boundingClientRect.top > 0) el.classList.remove("is-in");
+  }), { rootMargin: "0px 0px -8% 0px" });
+  els.forEach(el => io.observe(el));
+}
+function replay(el) { if (!el || reduced) return; el.classList.remove("is-split", "is-in"); split(el); void el.offsetWidth; el.classList.add("is-in"); }
 
 let scrollFns = [];
 function addScroll(fn) {
@@ -159,15 +241,13 @@ function addScroll(fn) {
 
 /* смена модели в круге */
 let current = "22", angle = 0;
-function pick(id) {
+function pick(id, fromScroll) {
   if (id === current) return;
   const m = MODELS[id]; if (!m) return;
   const dir = ORDER.indexOf(id) > ORDER.indexOf(current) ? 1 : -1;
   current = id;
   $$("[data-pick]").forEach(b => b.setAttribute("aria-current", String(b.dataset.pick === id)));
-  angle += dir * 48;
-  $("#ticks").style.transform = `rotate(${angle}deg)`;
-  $("#ring").classList.toggle("is-soon", !!m.soon);
+  if (!fromScroll || !desktop()) { angle += dir * 36; $("#ticks").style.transform = `rotate(${angle}deg)`; }
 
   const box = $("#m-img");
   $$("img", box).forEach(old => {
@@ -175,7 +255,7 @@ function pick(id) {
     old.style.transform = `translateX(${-dir * 14}%) scale(.86)`;
     setTimeout(() => old.remove(), 900);
   });
-  if (!m.soon) {
+  {
     const img = new Image();
     img.src = m.img; img.alt = "Модуль " + m.name; img.className = "in";
     img.style.transform = `translateX(${dir * 14}%) scale(.86)`;
@@ -186,18 +266,14 @@ function pick(id) {
   const info = $("#m-info"), more = $("#m-more");
   info.classList.add("swap");
   setTimeout(() => {
-    $("#m-ctr").textContent = `[ 0${ORDER.indexOf(id) + 1}/03 ]`;
+    $("#m-ctr").textContent = `[ 0${ORDER.indexOf(id) + 1}/0${ORDER.length} ]`;
     $("#m-name").textContent = m.name;
-    if (m.soon) {
-      $("#m-desc").textContent = "Модель в разработке. Оставьте заявку — расскажем первыми.";
-      $("#m-chips").innerHTML = `<span class="chip">[ площадь ]</span><span class="chip">[ цена ]</span>`;
-      more.setAttribute("href", "#"); more.dataset.open = "request"; $(".t", more).textContent = "Узнать первым";
-    } else {
-      $("#m-desc").textContent = m.desc;
-      $("#m-chips").innerHTML = `<span class="chip">${m.area}</span><span class="chip">${m.price}</span>`;
-      more.setAttribute("href", `model.html?m=${id}`); delete more.dataset.open; $(".t", more).textContent = "Смотреть больше";
-    }
+    $("#m-desc").textContent = m.desc;
+    $("#m-chips").innerHTML = `<span class="chip">${m.area}</span><span class="chip">${m.price}</span>`;
+    more.setAttribute("href", `model.html?m=${id}`);
     info.classList.remove("swap");
+    $("#m-name").dataset.split = "h"; $("#m-desc").dataset.split = "p";
+    replay($("#m-name")); replay($("#m-desc"));
   }, 320);
 }
 
@@ -221,9 +297,9 @@ function setupReveal() {
 /* ---------- страница модели ---------- */
 function initModel() {
   let id = new URLSearchParams(location.search).get("m") || "22";
-  if (!MODELS[id] || MODELS[id].soon) id = "22";
+  if (!MODELS[id]) id = "22";
   const m = MODELS[id];
-  const ids = ORDER.filter(k => !MODELS[k].soon);
+  const ids = ORDER;
   const next = ids[(ids.indexOf(id) + 1) % ids.length];
   const total = m.dims.h.reduce((a, b) => a + b[1], 0);
   document.title = `${m.name} — førm`;
@@ -262,7 +338,6 @@ function initModel() {
       </div>
       <a class="btn" href="model.html?m=${next}"><span class="t">Следующая модель</span><span class="i"><svg width="16" height="16"><use href="#i-plus"/></svg></span></a>
     </div>`;
-  const sel = $("#f-model"); if (sel) sel.value = m.name;
   setupReveal();
 }
 
