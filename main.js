@@ -122,14 +122,26 @@ function setupStack() {
   const n = texts.length;
   const io = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2); // плавный разгон и торможение
   let active = -1;
-  const update = () => {
+  // скролл задаёт цель, а сцена догоняет её мягко, с инерцией
+  let target = 0, curP = null, raf2 = 0;
+  const measure = () => {
     const rect = scene.getBoundingClientRect();
     const total = scene.offsetHeight - innerHeight;
-    const P = clamp(-rect.top / total) * n;           // 0..n: первый отрезок — подъём, дальше — смены
+    target = clamp(-rect.top / total) * n;            // 0..n: первый отрезок — подъём, дальше — смены
+  };
+  const tick = () => {
+    raf2 = 0;
+    if (curP === null || reduced) curP = target;
+    curP += (target - curP) * 0.1;
+    if (Math.abs(target - curP) < 0.0008) curP = target;
+    render(curP);
+    if (curP !== target) raf2 = requestAnimationFrame(tick);
+  };
+  const render = P => {
     const rise = io(clamp(P / 0.9));
     stage.style.transform = `translate3d(0, ${((1 - rise) * 105).toFixed(2)}%, 0)`;
     const s = clamp(P - 1, 0, n - 1);                  // 0..n-1: позиция между карточками
-    const k = Math.min(n - 2, Math.floor(s)), f = io(clamp((s - k - 0.12) / 0.76));
+    const k = Math.min(n - 2, Math.floor(s)), f = io(clamp((s - k - 0.04) / 0.92));
     // сторона плашки: чётные шаги — слева, нечётные — справа
     const side = i => (i % 2 ? 1 : 0);
     const x = lerp(side(k), side(k + 1), f);
@@ -140,7 +152,7 @@ function setupStack() {
     } else { panel.style.transform = ""; photo.style.transform = ""; }
     imgs.forEach((im, i) => {
       if (!i) return;
-      const r = io(clamp((s - (i - 1) - 0.12) / 0.76));
+      const r = io(clamp((s - (i - 1) - 0.04) / 0.92));
       im.style.clipPath = `inset(${((1 - r) * 100).toFixed(2)}% 0 0 0)`;
       const img = $("img", im); if (img) img.style.transform = `scale(${(1.12 - 0.12 * r).toFixed(3)})`;
     });
@@ -150,7 +162,7 @@ function setupStack() {
       texts.forEach((t, i) => { const on = i === a; t.classList.toggle("on", on); on ? reveal(t) : hide(t); });
     }
   };
-  addScroll(update);
+  addScroll(() => { measure(); if (!raf2) raf2 = requestAnimationFrame(tick); });
 }
 
 /* принципы: стеклянные плашки вылетают снизу из разных мест и ложатся в ряд прямо на текст;
