@@ -139,7 +139,7 @@ function setupStack() {
   };
   const render = P => {
     const rise = io(clamp(P / 0.9));
-    stage.style.transform = `translate3d(0, ${((1 - rise) * 105).toFixed(2)}%, 0)`;
+    stage.style.transform = `translate3d(0, ${((1 - rise) * (window.__whyStart || stage.offsetHeight * 1.05)).toFixed(1)}px, 0)`;
     const s = clamp(P - 1, 0, n - 1);                  // 0..n-1: позиция между карточками
     const k = Math.min(n - 2, Math.floor(s)), f = io(clamp((s - k - 0.04) / 0.92));
     // сторона плашки: чётные шаги — слева, нечётные — справа
@@ -621,3 +621,63 @@ update();
 
 }
 if (document.body.dataset.page !== "model") setupSteps();
+
+/* ---------- расстояния между блоками ----------
+   Закреплённые сцены держат контент по центру экрана, поэтому пустота внутри них
+   добавлялась к отступу. Здесь считаем, где реально начинается и кончается видимый
+   контент каждого блока, и подбираем margin-top так, чтобы между ними было ровно 150 px. */
+const GAP = 150;
+function inkBox(el) {
+  // где внутри строки начинаются буквы и где их базовая линия
+  const cs = getComputedStyle(el), c = document.createElement("canvas").getContext("2d");
+  c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  const m = c.measureText(el.textContent.trim() || "H"), fs = parseFloat(cs.fontSize);
+  const lh = cs.lineHeight === "normal" ? fs * 1.2 : parseFloat(cs.lineHeight);
+  const asc = m.fontBoundingBoxAscent ?? fs * .9, desc = m.fontBoundingBoxDescent ?? fs * .25;
+  const base = (lh - (asc + desc)) / 2 + asc;
+  return { top: base - (m.actualBoundingBoxAscent ?? fs * .72), base };
+}
+function fixGaps() {
+  const main = $("main.wrap"); if (!main) return;
+  const secs = [...main.children].filter(el => el.tagName === "SECTION" && el.id !== "hw");
+  const foot = $(".foot");
+  const all = [...secs, foot].filter(Boolean);
+  all.forEach(s => (s.style.marginTop = ""));
+  if (!desktop()) { window.__whyStart = 0; return; }
+  const H = innerHeight;
+  const inset = s => {
+    let top = 0, bottom = 0;
+    if (s.classList.contains("why-scene")) {
+      const pin = $(".why-pin", s), track = $(".marquee .track", s), span = $(".marquee .track span", s), stage = $(".why-stage", s);
+      const pr = pin.getBoundingClientRect(), tr = track.getBoundingClientRect(), ib = inkBox(span);
+      top = tr.top - pr.top + ib.top;
+      bottom = pin.clientHeight - (stage.offsetTop + stage.offsetHeight);
+      // фото в начале стоят на 150 px ниже строки «Почему førm?»
+      window.__whyStart = Math.max(0, tr.top - pr.top + ib.base + GAP - stage.offsetTop);
+    } else if (s.classList.contains("concept-scene")) {
+      const pin = $(".concept-pin", s), text = $(".concept-text", s), p = $("p", text);
+      const tY = Math.max(24, (pin.clientHeight - text.offsetHeight) / 2);
+      top = tY + inkBox(p).top;
+      bottom = pin.clientHeight - Math.max(tY + text.offsetHeight, tY + text.offsetHeight / 2 + 125);
+    } else if (s.classList.contains("models-scene")) {
+      const pin = $(".models-pin", s), m = $(".models", s);
+      top = m.offsetTop; bottom = pin.clientHeight - (m.offsetTop + m.offsetHeight);
+    } else if (s.classList.contains("hw-intro") || s.classList.contains("say") || s.classList.contains("future")) {
+      const p = $("p", s); top = p ? inkBox(p).top : 0;
+    }
+    return { top, bottom };
+  };
+  let prevBottom = 0; // у обложки снизу пусто не бывает
+  const order = [...secs, $("#hw"), foot].filter(Boolean);
+  order.forEach(s => {
+    const ins = inset(s);
+    if (s.id === "hw") { prevBottom = 0; return; } // панель «как это происходит» идёт вплотную к своему заголовку
+    s.style.marginTop = (GAP - prevBottom - ins.top).toFixed(1) + "px";
+    prevBottom = ins.bottom;
+  });
+}
+if (document.body.dataset.page !== "model") {
+  fixGaps();
+  addEventListener("resize", fixGaps);
+  document.fonts && document.fonts.ready.then(() => { fixGaps(); scrollFns.forEach(f => f()); });
+}
