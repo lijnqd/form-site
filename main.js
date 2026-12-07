@@ -402,3 +402,210 @@ if (document.body.dataset.page === "model") $$(".lang a").forEach(a => { a.href 
 
 
 if (document.body.dataset.page === "model") initModel(); else initHome();
+
+/* «Как это происходит»: закреплённая тёмная панель, линейный рисунок модуля проходит четыре шага */
+function setupSteps() {
+  if (!document.getElementById("hw")) return;
+
+const svg = document.getElementById("hw-svg");
+const steps = [...document.querySelectorAll(".hw-step")];
+const bars = [...document.querySelectorAll(".hw-bars b")];
+const chip = document.getElementById("hw-chip"), c1 = document.getElementById("hw-c1"), c2 = document.getElementById("hw-c2");
+const scene = document.getElementById("hw");
+const BG = "#0b0c0d", HI = "#e9e7e2", MID = "#8a8780", LO = "#46443f", FAINT = "#26272a";
+const MODELS = [
+  { n: "førm 01", a: L("22,7 м²", "22.7 m²"), L: 6.5, W: 3.5 },
+  { n: "førm 02", a: L("35 м²", "35 m²"), L: 6.5, W: 3.5, ver: 2.4 },
+  { n: "førm 03", a: L("36 м²", "36 m²"), L: 10, W: 3.5 },
+  { n: "førm 04", a: L("55 м²", "55 m²"), L: 10, W: 3.5, ver: 2.4 }
+];
+const H = 3;
+const hcl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const hease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const hlerp = (a, b, t) => a + (b - a) * t;
+const hseg = (p, a, b) => hcl((p - a) / (b - a));
+const f1 = v => v.toFixed(1);
+
+let W = 0, Ht = 0, k = 30, ox = 0, oy = 0;
+const C = Math.cos(Math.PI / 6);
+const P = (x, y, z) => [ox + (x - y) * C * k, oy + (x + y) * .5 * k - z * k];
+
+// многоугольник с мягко скруглёнными углами (радиус в пикселях)
+function rpath(pts, r) {
+  const n = pts.length, cut = [];
+  for (let i = 0; i < n; i++) {
+    const p = pts[i], a = pts[(i - 1 + n) % n], b = pts[(i + 1) % n];
+    const da = Math.hypot(a[0] - p[0], a[1] - p[1]), db = Math.hypot(b[0] - p[0], b[1] - p[1]);
+    const ra = Math.min(r, da / 2), rb = Math.min(r, db / 2);
+    cut.push([[p[0] + (a[0] - p[0]) * ra / (da || 1), p[1] + (a[1] - p[1]) * ra / (da || 1)], p, [p[0] + (b[0] - p[0]) * rb / (db || 1), p[1] + (b[1] - p[1]) * rb / (db || 1)]]);
+  }
+  let d = `M${f1(cut[0][2][0])} ${f1(cut[0][2][1])}`;
+  for (let i = 1; i <= n; i++) { const c = cut[i % n]; d += `L${f1(c[0][0])} ${f1(c[0][1])}Q${f1(c[1][0])} ${f1(c[1][1])} ${f1(c[2][0])} ${f1(c[2][1])}`; }
+  return d + "Z";
+}
+// фигура: заливка фоном, тонкий контур, прорисовка от 0 до 1
+function shape(pts, o = {}) {
+  const r = o.r ?? Math.max(2, k * .16), f = o.draw ?? 1, d = rpath(pts, r);
+  let s = "";
+  if (o.fill !== "none") s += `<path d="${d}" fill="${o.fill || BG}" opacity="${o.fillOp ?? 1}"/>`;
+  if (f > 0) s += `<path d="${d}" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="${(1 - f).toFixed(3)}" fill="none" stroke="${o.stroke || HI}" stroke-width="${o.sw || 1}" stroke-linejoin="round" opacity="${o.op ?? 1}"/>`;
+  return s;
+}
+const line = (a, b, stroke = LO, sw = 1, dash = "", op = 1) => `<line x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}" stroke="${stroke}" stroke-width="${sw}" ${dash ? `stroke-dasharray="${dash}"` : ""} stroke-linecap="round" opacity="${op}"/>`;
+// прямоугольник в плоскости грани
+const quad = (F, u0, v0, u1, v1) => [F(u0, v0), F(u1, v0), F(u1, v1), F(u0, v1)];
+
+// коробка: три видимые грани, все углы скруглены одинаково
+function box(x0, y0, z0, L, Wd, h, o = {}) {
+  const p = (x, y, z) => P(x0 + x, y0 + y, z0 + z);
+  const d = o.draw ?? 1, st = o.stroke || HI, sw = o.sw || 1.1, r = o.r;
+  return shape([p(0, Wd, 0), p(L, Wd, 0), p(L, Wd, h), p(0, Wd, h)], { draw: d, stroke: st, sw, r }) +
+         shape([p(L, 0, 0), p(L, Wd, 0), p(L, Wd, h), p(L, 0, h)], { draw: d, stroke: st, sw, r }) +
+         shape([p(0, 0, h), p(L, 0, h), p(L, Wd, h), p(0, Wd, h)], { draw: d, stroke: st, sw, r });
+}
+// дом førm: корпус, рамка фасада, окно, дверь с круглым замком, жалюзи, панели на крыше
+function house(x0, y0, z0, L, Wd, o = {}) {
+  const b = o.build ?? 1, det = o.detail ?? 1, sol = o.solar ?? 1, g = o.glow ?? 0;
+  let s = "";
+  if (o.shadow) { const c = P(x0 + L / 2, y0 + Wd / 2, 0); s += `<ellipse cx="${f1(c[0])}" cy="${f1(c[1] + 6)}" rx="${f1((L + Wd) * C * k * .5)}" ry="${f1((L + Wd) * .25 * k * .5)}" fill="#000" opacity="${.35 * o.shadow}"/>`; }
+  s += box(x0, y0, z0, L, Wd, H, { draw: b, sw: 1.2, r: k * .35 });
+  if (det <= 0) return s;
+  const F = (u, v) => P(x0 + u, y0 + Wd, z0 + v);          // фасад
+  const E = (u, v) => P(x0 + L, y0 + u, z0 + v);           // торец
+  const T = (u, v) => P(x0 + u, y0 + v, z0 + H);           // крыша
+  // светлая рамка по фасаду
+  s += shape(quad(F, .3, .3, L - .3, H - .3), { fill: "none", stroke: g > 0 ? "#f2c48b" : MID, sw: .9 + g * .8, r: k * .28, draw: det, op: .55 + .45 * g });
+  // жалюзи слева на фасаде
+  for (let u = .6; u < L * .13; u += .14) s += line(F(u, .7), F(u, H - .7), LO, .8, "", det);
+  // дверь и круглый замок
+  const d0 = L * .16, d1 = L * .28;
+  s += shape(quad(F, d0, .55, d1, H - .6), { fill: "none", stroke: HI, sw: .9, r: k * .2, draw: det });
+  const cc = F((d0 + d1) / 2, H * .52), rr = Math.min(.2, (d1 - d0) * .28) * k;
+  s += `<ellipse cx="${f1(cc[0])}" cy="${f1(cc[1])}" rx="${f1(rr * .9)}" ry="${f1(rr)}" transform="rotate(-30 ${f1(cc[0])} ${f1(cc[1])})" fill="none" stroke="${HI}" stroke-width=".9" opacity="${det}"/>`;
+  // окно
+  const w0 = L * .36, w1 = L - .65, win = quad(F, w0, .55, w1, H - .55);
+  if (g > 0) s += `<path d="${rpath(win, k * .2)}" fill="url(#warm)" opacity="${g}"/>`;
+  s += shape(win, { fill: "none", stroke: HI, sw: 1, r: k * .2, draw: det });
+  // интерьер в окне: кровать, столик, стулья
+  const bx = w0 + (w1 - w0) * .52, io = det * .8;
+  s += shape(quad(F, bx, .55, w1 - .15, 1.05), { fill: "none", stroke: g > .5 ? "#3a2a1a" : MID, sw: .8, r: 3, draw: io });
+  s += line(F(bx, 1.05), F(bx, 1.5), g > .5 ? "#3a2a1a" : MID, .8, "", io);
+  const tx = w0 + (w1 - w0) * .24, ic = g > .5 ? "#3a2a1a" : MID;
+  s += line(F(tx - .35, 1.15), F(tx + .35, 1.15), ic, .8, "", io) + line(F(tx, 1.15), F(tx, .55), ic, .8, "", io);
+  [tx - .7, tx + .55].forEach(cx => { s += line(F(cx, .55), F(cx, 1.45), ic, .8, "", io) + line(F(cx, .95), F(cx + .25, .95), ic, .8, "", io); });
+  // жалюзи на торце
+  for (let u = .4; u < Wd - .3; u += .2) s += line(E(u, .6), E(u, H - .6), LO, .8, "", det);
+  // панели на крыше
+  if (sol > 0) {
+    const nx = Math.max(3, Math.round((L - 1) / 1.1)), ny = Math.max(2, Math.round((Wd - .6) / 1.1));
+    const ax = .5, aw = (L - 1) / nx, ay = .35, ah = (Wd - .7) / ny;
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+      const f = hcl(sol * nx * ny - (i * ny + j)); if (f <= 0) continue;
+      s += shape(quad(T, ax + i * aw + .06, ay + j * ah + .06, ax + (i + 1) * aw - .06, ay + (j + 1) * ah - .06), { fill: "none", stroke: MID, sw: .7, r: 2, op: f });
+      const m = T(ax + (i + .5) * aw, ay + (j + .5) * ah);
+      s += `<circle cx="${f1(m[0])}" cy="${f1(m[1])}" r="1" fill="${MID}" opacity="${f}"/>`;
+    }
+  }
+  return s;
+}
+function veranda(x0, y0, L, D, op) {
+  let s = `<g opacity="${op}">` + box(x0, y0, 0, L, D, .25, { stroke: MID, sw: .9, r: k * .15 });
+  for (let u = .5; u < L; u += .5) s += line(P(x0 + u, y0, .25), P(x0 + u, y0 + D, .25), FAINT, .8);
+  return s + "</g>";
+}
+// пол из точек, как на чертеже
+function dots(x0, x1, y0, y1, step, op) {
+  let s = "";
+  for (let x = x0; x <= x1 + 1e-6; x += step) for (let y = y0; y <= y1 + 1e-6; y += step) { const q = P(x, y, 0); s += `<circle cx="${f1(q[0])}" cy="${f1(q[1])}" r=".9" fill="${LO}"/>`; }
+  return `<g opacity="${op}">${s}</g>`;
+}
+function truck(x0, y0, L, Wd, op, part) {
+  let s = "";
+  const wheel = x => { const c = P(x0 + x, y0 + Wd + .05, .4); return `<ellipse cx="${f1(c[0])}" cy="${f1(c[1])}" rx="${f1(.36 * k)}" ry="${f1(.42 * k)}" transform="rotate(-30 ${f1(c[0])} ${f1(c[1])})" fill="${BG}" stroke="${HI}" stroke-width="1"/>`; };
+  if (part === "bed") { s += box(x0 - .4, y0 - .1, .5, L + .8, Wd + .2, .4, { stroke: MID, sw: 1, r: k * .12 }); [.7, 1.8, L - 1.6, L - .5].forEach(x => s += wheel(x)); }
+  else {
+    s += box(x0 + L + .6, y0, .45, 2.2, Wd, 2.2, { sw: 1.1, r: k * .3 });
+    const F = (u, v) => P(x0 + L + .6 + u, y0 + Wd, .45 + v);
+    s += shape(quad(F, 1.1, 1.1, 1.9, 1.9), { fill: "none", stroke: MID, sw: .9, r: 3 });
+    [L + 1.2, L + 2.3].forEach(x => s += wheel(x));
+  }
+  return `<g opacity="${op}">${s}</g>`;
+}
+function road(op, shift) {
+  let s = line(P(-50, 7, 0), P(50, 7, 0), MID, 1) + line(P(-50, -1.6, 0), P(50, -1.6, 0), MID, 1);
+  for (let x = -50; x < 50; x += 3) { const a = x - (shift % 3); s += line(P(a, 2.7, 0), P(a + 1.4, 2.7, 0), LO, 1.2); }
+  return `<g opacity="${op}">${s}</g>`;
+}
+function pads(L, Wd, op) {
+  let s = "";
+  [[.6, .5], [L - 1.2, .5], [.6, Wd - 1.1], [L - 1.2, Wd - 1.1]].forEach(([x, y]) => s += box(x, y, 0, .6, .6, .3, { stroke: MID, sw: .9, r: 3 }));
+  return `<g opacity="${op}">${s}</g>`;
+}
+function guides(L, Wd, z, op) {
+  // пунктирные направляющие от опор к модулю, как на схеме
+  let s = "";
+  [[.9, .8], [L - .9, .8], [L - .9, Wd - .8]].forEach(([x, y]) => s += line(P(x, y, .3), P(x, y, z), MID, .8, "2 4", op));
+  return s;
+}
+
+function frame(p) {
+  const r = svg.getBoundingClientRect(); W = r.width; Ht = r.height;
+  const st = Math.min(3, Math.floor(p)), t = p - st;
+  steps.forEach((el, i) => el.classList.toggle("on", i === st));
+  bars.forEach((b, i) => b.style.transform = `scaleX(${hcl(p - i)})`);
+  const base = Math.min(W, Ht * 1.4);
+  let s = `<defs><linearGradient id="warm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd9a8" stop-opacity=".9"/><stop offset="1" stop-color="#d9773a" stop-opacity=".75"/></linearGradient></defs>`;
+  let L = 6.5, Wd = 3.5;
+  const centre = (zoom, dy = 0) => { k = base / zoom; ox = W * .5 - (L - Wd) * C * k * .5; oy = Ht * (.5 + dy) - (L + Wd) * .25 * k + 1.6 * k; };
+  chip.style.opacity = st === 0 ? 1 : 0;
+
+  if (st === 0) {
+    const f = t * 3.999, i = Math.floor(f), m = MODELS[i], n = MODELS[Math.min(3, i + 1)];
+    const tt = hease(hcl((f - i - .55) / .45));
+    L = hlerp(m.L, n.L, tt); Wd = hlerp(m.W, n.W, tt); const ver = hlerp(m.ver || 0, n.ver || 0, tt);
+    const cur = tt > .5 ? n : m; c1.textContent = cur.n; c2.textContent = cur.a;
+    centre(24);
+    s += dots(-2, 12, -2, 9, 1, 1);
+    if (ver > .05) s += veranda(0, Wd, L, ver, hcl(ver / 2));
+    s += house(0, 0, 0, L, Wd, { shadow: 1 });
+  } else if (st === 1) {
+    centre(21);
+    s += dots(-3, 10, -3, 7, 1, 1);
+    const gx = hlerp(-1, L + 1, hease(hseg(t, .05, .9)));
+    s += line(P(gx, -2.5, 0), P(gx, -2.5, H + 1.8), MID, 1);
+    s += house(0, 0, 0, L, Wd, { build: hease(hseg(t, 0, .45)), detail: hease(hseg(t, .45, .72)), solar: hseg(t, .72, .98), shadow: hseg(t, .3, .6) });
+    s += line(P(gx, Wd + 1.5, 0), P(gx, Wd + 1.5, H + 1.8), MID, 1) + line(P(gx, -2.5, H + 1.8), P(gx, Wd + 1.5, H + 1.8), MID, 1);
+    const hy = hlerp(.3, Wd - .3, (Math.sin(t * 16) + 1) / 2);
+    s += box(gx - .25, hy - .25, H + 1.6, .5, .5, .25, { stroke: HI, sw: 1, r: 2 });
+    s += line(P(gx, hy, H + 1.6), P(gx, hy, H + .2), HI, 1, "2 3");
+  } else if (st === 2) {
+    centre(hlerp(21, 30, hease(hseg(t, 0, .4))), .03);
+    const go = hease(hseg(t, .1, 1)), tx = hlerp(-1.5, 1.5, go), op = hseg(t, .05, .3);
+    s += dots(-3, 10, -3, 7, 1, 1 - hseg(t, 0, .25));
+    s += road(hseg(t, .05, .35), go * 18);
+    s += truck(tx, 0, L, Wd, op, "bed");
+    s += house(tx, 0, .9 * op, L, Wd, {});
+    s += truck(tx, 0, L, Wd, op, "cab");
+  } else {
+    centre(hlerp(30, 22, hease(hseg(t, 0, .5))), .04);
+    s += dots(-3, 10, -3, 7, 1, hseg(t, 0, .4));
+    s += pads(L, Wd, hseg(t, .05, .3));
+    const drop = hlerp(3.2, .3, hease(hseg(t, .1, .6)));
+    s += guides(L, Wd, drop, 1 - hseg(t, .55, .65));
+    s += house(0, 0, drop, L, Wd, { glow: hease(hseg(t, .65, .95)), shadow: hlerp(.3, 1, hseg(t, .1, .6)) });
+  }
+  svg.innerHTML = s;
+}
+
+let raf = 0;
+function update() {
+  raf = 0;
+  const r = scene.getBoundingClientRect();
+  frame(reduced ? 3.999 : hcl(-r.top / (r.height - innerHeight), 0, .9999) * 4);
+}
+addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(update); }, { passive: true });
+const ro = new ResizeObserver(update); ro.observe(svg);
+update();
+
+}
+if (document.body.dataset.page !== "model") setupSteps();

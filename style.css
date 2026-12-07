@@ -305,3 +305,38 @@ form{display:grid;gap:14px}
   .pair,.rooms{grid-template-columns:1fr}
   .room .h{font-size:22px}
 }
+
+/* ===== как это происходит: тёмная панель с линейным рисунком ===== */
+.hw-intro{margin-top:96px;position:relative}
+.hw-intro .label{position:absolute;top:6px;left:0}
+.hw-intro p{margin:0;font-family:var(--f-display);font-weight:500;font-size:clamp(26px,2.8vw,40px);letter-spacing:-.01em;line-height:1.2;text-indent:clamp(120px,24vw,346px);max-width:27.7em}
+.hw{height:520vh;position:relative;margin-top:40px}
+.hw-pin{position:sticky;top:12px;height:calc(100svh - 24px)}
+.hw-panel{height:100%;background:#0b0c0d;color:var(--cream);border-radius:12px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);overflow:hidden}
+.hw-txt{position:relative;padding:clamp(24px,3vw,48px)}
+.hw-step{position:absolute;left:clamp(24px,3vw,48px);right:clamp(16px,2vw,32px);top:50%;transform:translateY(-40%);opacity:0;transition:opacity .5s,transform .6s cubic-bezier(.2,.7,.2,1);pointer-events:none}
+.hw-step.on{opacity:1;transform:translateY(-50%)}
+.hw-step .label{color:#7d7a74}
+.hw-step h3{margin:14px 0 22px;font-family:var(--f-display);font-weight:500;font-size:clamp(32px,3.4vw,52px);line-height:1.05;letter-spacing:-.02em}
+.hw-step .mono{color:var(--cream)}
+.hw-step p{margin:10px 0 0;font-size:16px;line-height:1.4;color:#c9c6c0;max-width:24em}
+.hw-bars{position:absolute;left:clamp(24px,3vw,48px);bottom:clamp(24px,3vw,40px);display:flex;gap:6px}
+.hw-bars i{width:44px;height:2px;background:#2c2c2c;overflow:hidden;position:relative}
+.hw-bars b{position:absolute;inset:0;background:var(--cream);transform-origin:left;transform:scaleX(0)}
+.hw-art{position:relative;border-left:1px solid #1f2022}
+.hw-art svg{position:absolute;inset:0;width:100%;height:100%}
+.hw-chip{position:absolute;right:clamp(20px,3vw,48px);top:clamp(20px,3vw,40px);display:flex;gap:6px;transition:opacity .4s;color:var(--cream)}
+.hw-chip span{border:1px solid #3a3a3a;border-radius:2px;padding:6px 10px}
+@media (max-width:820px){
+  .hw-intro{margin-top:64px}
+  .hw-intro .label{position:static;display:block;margin-bottom:16px}
+  .hw-intro p{text-indent:0}
+  .hw{margin-top:24px}
+  .hw-panel{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+  .hw-art{border-left:0;border-top:1px solid #1f2022}
+  .hw-txt{min-height:240px}
+  .hw-step{top:24px;transform:translateY(10px)}.hw-step.on{transform:none}
+  .hw-step h3{margin:10px 0 12px}
+  .hw-bars{bottom:auto;top:20px;right:24px;left:auto}
+  .hw-bars i{width:24px}
+}
