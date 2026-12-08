@@ -807,7 +807,8 @@ function setupPixelTrail() {
   img.complete ? resize() : img.addEventListener("load", resize, { once: true });
   addEventListener("resize", () => { resize(); kick(); });
 }
-if (document.body.dataset.page !== "model") setupPixelTrail();
+// пиксельный след на обложке выключен
+// if (document.body.dataset.page !== "model") setupPixelTrail();
 
 /* «Для кого»: карточки стоят на дуге, как на колесе; скролл поворачивает колесо,
    текущая карточка встаёт ровно по центру, а размытый фон панели меняется под неё */
@@ -869,7 +870,9 @@ function setupMorph() {
   const update = () => {
     if (!desktop()) { m.style.display = "none"; document.body.classList.remove("is-morphing"); $$(".hero h1, .hero .bar, #manifest > .label, #manifest > p").forEach(el => el.style.opacity = ""); return; }
     const a = hero.getBoundingClientRect(), b = box.getBoundingClientRect();
-    const end = b.top + scrollY - (innerHeight - b.height) / 2;  // фото манифеста стоит по центру экрана
+    // движение заканчивается, когда весь манифест (подпись, текст и фото) целиком на экране
+    const sec = box.closest("section").getBoundingClientRect();
+    const end = sec.top + scrollY - Math.max(24, (innerHeight - sec.height) / 2);
     const p = clamp(scrollY / Math.max(1, end));
     const fade = String(clamp(1 - p * 4));                       // заголовок и шапка уходят в начале движения
     $$(".hero h1, .hero .bar").forEach(el => el.style.opacity = fade);
