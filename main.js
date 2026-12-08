@@ -815,14 +815,18 @@ function setupWho() {
   const scene = $(".who-scene");
   if (!scene) return;
   const pin = $(".who-pin", scene), panel = $(".who-panel", scene), cards = $$(".wc", scene), bgs = $$(".who-bg img", scene), bar = $(".who-bar i", scene);
-  const n = cards.length, STEP = 24;                    // градусов между карточками
+  const n = cards.length, STEP = 42;                    // градусов между карточками
   let target = 0, cur = null, raf2 = 0, active = -1;
   const render = p => {
     const a = p * (n - 1);
+    // большое колесо: центр далеко под панелью, соседние карточки уходят вниз по бокам и не касаются центральной
+    const W = panel.clientWidth, H = panel.clientHeight, cw = cards[0].offsetWidth;
+    const R = Math.max(H * 1.15, cw * 1.9);
     cards.forEach((c, i) => {
-      const d = i - a, ad = Math.abs(d);
-      c.style.transform = `translate(-50%,-50%) rotate(${(d * STEP).toFixed(2)}deg)`;
-      c.style.opacity = ad > 1.6 ? 0 : 1;
+      const d = i - a, ang = d * STEP * Math.PI / 180, ad = Math.abs(d);
+      const x = R * Math.sin(ang), y = R * (1 - Math.cos(ang));
+      c.style.transform = `translate(-50%,-50%) translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${(d * STEP).toFixed(2)}deg)`;
+      c.style.opacity = ad > 1.5 ? 0 : 1;
       c.style.zIndex = 10 - Math.round(ad * 2);
     });
     const k = Math.round(a);
