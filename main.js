@@ -71,9 +71,18 @@ const ease = t => 1 - Math.pow(1 - t, 3);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const desktop = () => matchMedia("(min-width: 821px)").matches;
 
+/* плавный скролл (Lenis): страница едет с инерцией, закреплённые сцены двигаются мягче */
+let lenis = null;
+if (window.Lenis && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  lenis = new Lenis({ lerp: 0.1, wheelMultiplier: 1, anchors: { offset: 0 } });
+  const loop = t => { lenis.raf(t); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+  window.lenis = lenis;
+}
+
 /* ---------- меню и заявка ---------- */
-function openLayer(id) { closeLayers(); const l = document.getElementById(id); if (!l) return; l.hidden = false; $$(".nav-list li", l).forEach((li, i) => { li.style.animationDelay = i * 60 + "ms"; const a = $("a", li); if (a && a.firstChild && a.firstChild.nodeType === 3) wrapFirst(a); setTimeout(() => scramble(a && a.firstChild, 420), i * 60); }); document.body.style.overflow = "hidden"; const f = l.querySelector("input, .x"); f && f.focus(); }
-function closeLayers() { $$(".layer").forEach(l => (l.hidden = true)); document.body.style.overflow = ""; }
+function openLayer(id) { closeLayers(); const l = document.getElementById(id); if (!l) return; l.hidden = false; $$(".nav-list li", l).forEach((li, i) => { li.style.animationDelay = i * 60 + "ms"; const a = $("a", li); if (a && a.firstChild && a.firstChild.nodeType === 3) wrapFirst(a); setTimeout(() => scramble(a && a.firstChild, 420), i * 60); }); document.body.style.overflow = "hidden"; window.lenis && lenis.stop(); const f = l.querySelector("input, .x"); f && f.focus(); }
+function closeLayers() { $$(".layer").forEach(l => (l.hidden = true)); document.body.style.overflow = ""; window.lenis && lenis.start(); }
 
 document.addEventListener("click", e => {
   if (e.target.classList && e.target.classList.contains("layer")) { closeLayers(); return; }
@@ -82,7 +91,7 @@ document.addEventListener("click", e => {
   if (t.dataset.open) { e.preventDefault(); openLayer(t.dataset.open); }
   else if (t.hasAttribute("data-close")) closeLayers();
   else if (t.matches(".nav-list a")) closeLayers();
-  else if (t.dataset.go) { e.preventDefault(); const el = document.getElementById(t.dataset.go); el && el.scrollIntoView({ behavior: reduced ? "auto" : "smooth" }); }
+  else if (t.dataset.go) { e.preventDefault(); const el = document.getElementById(t.dataset.go); el && (window.lenis ? lenis.scrollTo(el) : el.scrollIntoView({ behavior: reduced ? "auto" : "smooth" })); }
   else if (t.dataset.pick) scrollToModel(t.dataset.pick);
   else if (t.dataset.model) {
     scrollToModel(t.dataset.model);
@@ -252,10 +261,10 @@ function setupModelsScroll() {
 }
 function scrollToModel(id) {
   const scene = $(".models-scene");
-  if (!scene || !desktop()) { pick(id); scene && scene.scrollIntoView({ behavior: reduced ? "auto" : "smooth" }); return; }
+  if (!scene || !desktop()) { pick(id); scene && (window.lenis ? lenis.scrollTo(scene) : scene.scrollIntoView({ behavior: reduced ? "auto" : "smooth" })); return; }
   const total = scene.offsetHeight - innerHeight;
   const idx = ORDER.indexOf(id);
-  scrollTo({ top: scene.offsetTop + total * (idx + 0.5) / ORDER.length, behavior: reduced ? "auto" : "smooth" });
+  { const y = scene.offsetTop + total * (idx + 0.5) / ORDER.length; window.lenis ? lenis.scrollTo(y) : scrollTo({ top: y, behavior: reduced ? "auto" : "smooth" }); }
 }
 
 /* ---------- буквы вспыхивают в случайном порядке (как на myrefactory.com) ---------- */
@@ -281,9 +290,9 @@ function split(el) {
   const order = chars.map((_, i) => i);
   for (let i = order.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [order[i], order[k]] = [order[k], order[i]]; }
   chars.forEach((c, i) => c.style.setProperty("--i", order[i]));
-  // текст проявляется быстро: заголовок за ~0,5 с, абзац за ~0,3 с
+  // текст проявляется быстро: заголовок за ~0,25 с, абзац за ~0,16 с
   const h = el.dataset.split === "h";
-  el.style.setProperty("--step", Math.min(h ? 8 : 3, (h ? 420 : 260) / Math.max(1, chars.length)).toFixed(2) + "ms");
+  el.style.setProperty("--step", Math.min(h ? 5 : 2, (h ? 240 : 160) / Math.max(1, chars.length)).toFixed(2) + "ms");
   el.setAttribute("aria-label", el.textContent);
   el.classList.add("is-split");
 }
@@ -297,9 +306,11 @@ function setupSplit() {
   const io = new IntersectionObserver(es => es.forEach(en => {
     const el = en.target;
     if (el.closest(".why-stage")) return; // тексты «почему» проявляются при смене карточки
+    // запускается, как только текст показался снизу, и сбрасывается, только когда он целиком ушёл вниз —
+    // так анимация не обрывается на середине, если остановить скролл у края экрана
     if (en.isIntersecting) el.classList.add("is-in");
-    else if (en.boundingClientRect.top > 0) el.classList.remove("is-in");
-  }), { rootMargin: "0px 0px -8% 0px" });
+    else if (en.boundingClientRect.top >= en.rootBounds.bottom) el.classList.remove("is-in");
+  }), { rootMargin: "0px 0px 0px 0px" });
   els.forEach(el => io.observe(el));
 }
 function replay(el) { if (!el || reduced) return; el.classList.remove("is-split", "is-in"); split(el); void el.offsetWidth; el.classList.add("is-in"); }

@@ -234,7 +234,7 @@ form{display:grid;gap:14px}
 .w{display:inline-block;white-space:nowrap;text-indent:0}
 [data-split="h"].is-split .ch{color:transparent}
 [data-split="p"].is-split .ch{visibility:hidden}
-[data-split="h"].is-split.is-in .ch{animation:flick .12s linear calc(var(--i) * var(--step,15ms)) both}
+[data-split="h"].is-split.is-in .ch{animation:flick .08s linear calc(var(--i) * var(--step,15ms)) both}
 [data-split="p"].is-split.is-in .ch{animation:appear .01s linear calc(var(--i) * var(--step,5ms)) both}
 @keyframes flick{0%{color:transparent}50%{color:inherit}99.9%{color:transparent}to{color:inherit}}
 @keyframes appear{from{visibility:hidden}to{visibility:visible}}
@@ -420,3 +420,7 @@ form{display:grid;gap:14px}
 .is-morphing .hero::after{opacity:0}
 @media (max-width:820px){.hero h1{white-space:normal}}
 main.wrap{position:relative;z-index:1}
+/* Lenis */
+html.lenis,html.lenis body{height:auto}
+.lenis.lenis-smooth{scroll-behavior:auto!important}
+.lenis.lenis-stopped{overflow:hidden}
