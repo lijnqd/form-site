@@ -355,3 +355,6 @@ form{display:grid;gap:14px}
   .why-scene,.concept-scene,.models-scene,.how,.future,.hw-intro{margin-top:96px}
   .foot{margin-top:96px}
 }
+
+/* пиксельный след курсора на обложке */
+.px-trail{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;image-rendering:pixelated}

@@ -681,3 +681,89 @@ if (document.body.dataset.page !== "model") {
   addEventListener("resize", fixGaps);
   document.fonts && document.fonts.ready.then(() => { fixGaps(); scrollFns.forEach(f => f()); });
 }
+
+/* обложка: курсор оставляет пиксельный след — под ним фото распадается на крупные квадраты, след дрожит и тает */
+function setupPixelTrail() {
+  const hero = $(".hero"), img = $(".hero > img.cover");
+  if (!hero || !img || !matchMedia("(hover: hover) and (pointer: fine)").matches || reduced) return;
+  const cv = document.createElement("canvas");
+  cv.className = "px-trail"; cv.setAttribute("aria-hidden", "true");
+  img.after(cv);
+  const ctx = cv.getContext("2d");
+  const CELL = 14;                      // размер «пикселя» на экране
+  let W = 0, H = 0, cols = 0, rows = 0, dpr = 1, heat = null, thr = null, colr = null, ready = false;
+  let mx = -1e4, my = -1e4, px = -1e4, py = -1e4, raf = 0, alive = false;
+
+  // цвета ячеек: фото, уменьшенное до сетки (средний цвет каждого квадрата)
+  function sample() {
+    if (!img.complete || !img.naturalWidth) return;
+    const s = document.createElement("canvas"); s.width = cols; s.height = rows;
+    const c = s.getContext("2d", { willReadFrequently: true });
+    const iw = img.naturalWidth, ih = img.naturalHeight, k = Math.max(W / iw, H / ih);
+    const dw = iw * k, dh = ih * k, dx = (W - dw) / 2, dy = (H - dh) / 2;
+    c.imageSmoothingQuality = "high";
+    c.drawImage(img, dx / CELL, dy / CELL, dw / CELL, dh / CELL);
+    let d; try { d = c.getImageData(0, 0, cols, rows).data; } catch (e) { ready = true; return; }
+    colr = new Array(cols * rows);
+    const q = v => Math.max(0, Math.min(255, Math.round(v)));
+    for (let i = 0; i < cols * rows; i++) {
+      let r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2];
+      const l = (r + g + b) / 3;                            // чуть больше насыщенности
+      r = l + (r - l) * 1.05; g = l + (g - l) * 1.05; b = l + (b - l) * 1.05;
+      colr[i] = [q(r), q(g), q(b)];
+    }
+    ready = true;
+  }
+  function resize() {
+    const r = hero.getBoundingClientRect();
+    W = r.width; H = r.height; dpr = Math.min(2, devicePixelRatio || 1);
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    cols = Math.ceil(W / CELL); rows = Math.ceil(H / CELL);
+    heat = new Float32Array(cols * rows);
+    thr = new Float32Array(cols * rows).map(() => .08 + Math.random() * .55); // у каждой ячейки свой порог — рваный край
+    sample();
+  }
+  function stamp(x, y, power) {
+    const R = 7, cx = x / CELL, cy = y / CELL;
+    for (let j = Math.max(0, Math.floor(cy - R)); j <= Math.min(rows - 1, Math.ceil(cy + R)); j++)
+      for (let i = Math.max(0, Math.floor(cx - R)); i <= Math.min(cols - 1, Math.ceil(cx + R)); i++) {
+        const d = Math.hypot(i + .5 - cx, j + .5 - cy) / R;
+        if (d < 1) { const n = j * cols + i; heat[n] = Math.min(1.4, heat[n] + power * (1 - d * d) * (.6 + Math.random() * .6)); }
+      }
+  }
+  function frame() {
+    raf = 0;
+    if (!ready) sample();
+    // мазок по линии от прошлой позиции курсора к новой
+    if (mx > -1e3) {
+      const dist = Math.hypot(mx - px, my - py), steps = Math.max(1, Math.ceil(dist / (CELL * .8)));
+      if (px > -1e3) for (let s = 1; s <= steps; s++) stamp(px + (mx - px) * s / steps, py + (my - py) * s / steps, .7);
+      px = mx; py = my;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    let any = false;
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+      const n = j * cols + i, h = heat[n];
+      if (h < .01) continue;
+      any = true;
+      heat[n] = h * .968 - .003;                                 // след тает
+      // соседние горячие ячейки «перетекают», как облако
+      if (h > .5 && Math.random() < .04) { const m = n + (Math.random() < .5 ? 1 : cols) * (Math.random() < .5 ? -1 : 1); if (m >= 0 && m < heat.length) heat[m] = Math.min(1.2, heat[m] + .25); }
+      if (h < thr[n] || !colr) continue;
+      const c = colr[n], lift = Math.min(1, (h - thr[n]) * 1.6);
+      ctx.globalAlpha = .55 + .45 * lift;
+      ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`;
+      ctx.fillRect(i * CELL, j * CELL, CELL, CELL);
+    }
+    ctx.globalAlpha = 1;
+    alive = any || mx > -1e3;
+    if (alive) raf = requestAnimationFrame(frame);
+  }
+  const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
+  hero.addEventListener("pointermove", e => { const r = hero.getBoundingClientRect(); mx = e.clientX - r.left; my = e.clientY - r.top; kick(); });
+  hero.addEventListener("pointerleave", () => { mx = my = px = py = -1e4; kick(); });
+  img.complete ? resize() : img.addEventListener("load", resize, { once: true });
+  addEventListener("resize", () => { resize(); kick(); });
+}
+if (document.body.dataset.page !== "model") setupPixelTrail();
