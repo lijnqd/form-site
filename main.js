@@ -171,10 +171,18 @@ function setupConcept() {
   const scene = $(".concept-scene");
   if (!scene) return;
   const pin = $(".concept-pin", scene), text = $(".concept-text", scene), base = $(".cs-base", scene), rows = $$(".cs-row", scene);
+  const cards = rows.map(r => $(".pc", r));
+  // на компьютере карточки живут в отдельном слое поверх заголовка и полос; на телефоне — внутри своих полос
+  const layer = document.createElement("div"); layer.className = "cs-cards"; pin.appendChild(layer);
   const desk = matchMedia("(min-width: 821px)");
   let geo = null, target = 0, cur = null, raf2 = 0;
   const layout = () => {
-    if (!desktop() || !desk.matches) { geo = null; scene.dataset.bottom = 0; return; }
+    if (!desktop() || !desk.matches) {
+      geo = null; scene.dataset.bottom = 0;
+      cards.forEach((c, i) => { if (c.parentNode !== rows[i]) rows[i].appendChild(c); c.style.cssText = ""; });
+      return;
+    }
+    cards.forEach(c => { if (c.parentNode !== layer) layer.appendChild(c); });
     const W = pin.clientWidth, H = pin.clientHeight, tb = text.offsetTop + text.offsetHeight;
     const L = Math.round(Math.min(W * .3, (H - tb) * .72));       // размер знака
     const gap = Math.max(24, ((H - tb) - L) / 4);                   // заголовок вдвое ближе к знаку
@@ -187,10 +195,11 @@ function setupConcept() {
       const lg = $(".cs-logo", r);
       lg.style.cssText = `left:${x0}px;width:${L}px;height:${L}px`;
       // карточки заезжают на знак примерно на треть, по очереди слева и справа и на разной высоте
-      const card = $(".pc", r), cw = Math.min((W - 24) / 4, L * .95), over = L * .3;
+      const card = cards[i], cw = Math.min((W - 24) / 4, L * .95), over = L * .3;
       const lt = (RH - L) / 2;                                       // верх знака внутри полосы в конце движения
       card.style.width = cw + "px";
-      card.style.top = Math.min(RH - 182, lt + L * (i % 2 ? .22 : .56)) + "px";
+      card.dataset.y = Math.min(RH - 182, lt + L * (i % 2 ? .22 : .56));
+      card.style.top = "0px";
       card.style.left = (i % 2 ? x0 + L - over : x0 - cw + over) + "px";
     });
     scene.dataset.bottom = Math.max(0, H - (y0 + L));
@@ -204,6 +213,7 @@ function setupConcept() {
       const top = H + i * RH + ty;
       r.style.transform = `translate3d(0,${top.toFixed(1)}px,0)`;
       $(".cs-logo", r).style.transform = `translate3d(0,${(y0 - top).toFixed(1)}px,0)`;
+      cards[i].style.transform = `translate3d(0,${(top + +cards[i].dataset.y).toFixed(1)}px,0)`;
     });
   };
   const tick = () => {
@@ -691,7 +701,9 @@ function fixGaps() {
     } else if (s.classList.contains("models-scene")) {
       const pin = $(".models-pin", s), m = $(".models", s);
       top = m.offsetTop; bottom = pin.clientHeight - (m.offsetTop + m.offsetHeight);
-    } else if (s.classList.contains("hw-intro") || s.classList.contains("say") || s.classList.contains("future")) {
+    } else if (s.classList.contains("who-scene")) {
+      const h = $(".who-head p", s), pin = $(".who-pin", s), pn = $(".who-panel", s); top = $(".who-head", s).offsetTop + inkBox(h).top; bottom = pin.clientHeight - (pn.offsetTop + pn.offsetHeight);
+    } else if (s.classList.contains("hw-intro") || s.classList.contains("say") || s.classList.contains("future") || s.classList.contains("life")) {
       const p = $("p", s); top = p ? inkBox(p).top : 0;
     }
     return { top, bottom };
@@ -796,3 +808,47 @@ function setupPixelTrail() {
   addEventListener("resize", () => { resize(); kick(); });
 }
 if (document.body.dataset.page !== "model") setupPixelTrail();
+
+/* «Для кого»: карточки стоят на дуге, как на колесе; скролл поворачивает колесо,
+   текущая карточка встаёт ровно по центру, а размытый фон панели меняется под неё */
+function setupWho() {
+  const scene = $(".who-scene");
+  if (!scene) return;
+  const pin = $(".who-pin", scene), panel = $(".who-panel", scene), cards = $$(".wc", scene), bgs = $$(".who-bg img", scene), bar = $(".who-bar i", scene);
+  const n = cards.length, STEP = 24;                    // градусов между карточками
+  let target = 0, cur = null, raf2 = 0, active = -1;
+  const render = p => {
+    const a = p * (n - 1);
+    cards.forEach((c, i) => {
+      const d = i - a, ad = Math.abs(d);
+      c.style.transform = `translate(-50%,-50%) rotate(${(d * STEP).toFixed(2)}deg)`;
+      c.style.opacity = ad > 1.6 ? 0 : 1;
+      c.style.zIndex = 10 - Math.round(ad * 2);
+    });
+    const k = Math.round(a);
+    if (k !== active) { active = k; bgs.forEach((b, i) => b.classList.toggle("on", i === k)); cards.forEach((c, i) => c.classList.toggle("on", i === k)); }
+    if (bar) bar.style.transform = `scaleX(${p.toFixed(3)})`;
+  };
+  const tick = () => {
+    raf2 = 0;
+    if (cur === null || reduced) cur = target;
+    cur += (target - cur) * 0.1;
+    if (Math.abs(target - cur) < 0.0005) cur = target;
+    render(cur);
+    if (cur !== target) raf2 = requestAnimationFrame(tick);
+  };
+  const onScroll = () => {
+    if (!desktop()) { render(0); return; }
+    const r = scene.getBoundingClientRect();
+    // карточка держится по центру чуть дольше, между ними — плавный поворот
+    const raw = clamp(-r.top / (scene.offsetHeight - innerHeight)) * (n - 1);
+    const k = Math.floor(raw), f = raw - k, hold = .22;
+    const eased = k + clamp((f - hold) / (1 - 2 * hold));
+    target = Math.min(n - 1, eased) / (n - 1);
+    if (!raf2) raf2 = requestAnimationFrame(tick);
+  };
+  const ro = new ResizeObserver(() => { scene.dataset.bottom = Math.max(0, pin.clientHeight - (panel.offsetTop + panel.offsetHeight)); });
+  ro.observe(pin);
+  addScroll(onScroll);
+}
+if (document.body.dataset.page !== "model") setupWho();
