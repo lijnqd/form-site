@@ -165,34 +165,62 @@ function setupStack() {
   addScroll(() => { measure(); if (!raf2) raf2 = requestAnimationFrame(tick); });
 }
 
-/* принципы: стеклянные плашки вылетают снизу из разных мест и ложатся в ряд прямо на текст;
-   текст под ними расплывается за счёт стекла, между плашками остаётся чётким */
+/* концепт: полосы с принципами поднимаются снизу вверх через знак førm,
+   и каждая полоса приносит свой материал — граница полосы режет знак ровно по линии */
 function setupConcept() {
   const scene = $(".concept-scene");
   if (!scene) return;
-  const pin = $(".concept-pin", scene), text = $(".concept-text", scene), cards = $$(".pc", scene);
-  const scatter = [0.06, 0.62, 0.3, 0.84];
-  const update = () => {
-    if (!desktop() || reduced) { cards.forEach(c => { c.style.transform = ""; c.style.width = ""; }); text.style.transform = ""; return; }
-    const W = pin.clientWidth, H = pin.clientHeight, cw = (W - 24) / 4, ch = 250;
-    const textH = text.offsetHeight;
-    const textY = Math.max(24, (H - textH) / 2);
-    text.style.transform = `translate3d(0, ${textY}px, 0)`;
-    const rowY = textY + textH / 2 - ch / 2;
-    const rect = scene.getBoundingClientRect();
-    const total = scene.offsetHeight - innerHeight;
-    const p = clamp(-rect.top / total);
-    cards.forEach((c, i) => {
-      c.style.width = cw + "px";
-      const t = clamp((p - 0.05 - i * 0.12) / 0.45);
-      const e = ease(t);
-      const x = lerp(scatter[i] * (W - cw), i * (cw + 8), ease(clamp((t - 0.3) / 0.7)));
-      const y = lerp(H + 40, rowY, 1 - Math.pow(1 - t, 2.4));
-      c.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${((1 - e) * (i % 2 ? 3 : -3)).toFixed(2)}deg)`;
-      c.style.zIndex = 2 + i;
+  const pin = $(".concept-pin", scene), text = $(".concept-text", scene), base = $(".cs-base", scene), rows = $$(".cs-row", scene);
+  const desk = matchMedia("(min-width: 821px)");
+  let geo = null, target = 0, cur = null, raf2 = 0;
+  const layout = () => {
+    if (!desktop() || !desk.matches) { geo = null; scene.dataset.bottom = 0; return; }
+    const W = pin.clientWidth, H = pin.clientHeight, tb = text.offsetTop + text.offsetHeight;
+    const L = Math.round(Math.min(W * .3, (H - tb) * .72));       // размер знака
+    const gap = Math.max(24, ((H - tb) - L) / 4);                   // заголовок вдвое ближе к знаку
+    const x0 = (W - L) / 2, y0 = tb + gap, cy = y0 + L / 2;
+    const RH = L + 140;                                              // полоса выше знака
+    geo = { W, H, L, x0, y0, cy, RH };
+    base.style.cssText = `left:${x0}px;top:${y0}px;width:${L}px;height:${L}px`;
+    rows.forEach((r, i) => {
+      r.style.height = RH + "px";
+      const lg = $(".cs-logo", r);
+      lg.style.cssText = `left:${x0}px;width:${L}px;height:${L}px`;
+      const card = $(".pc", r), cw = Math.min(330, x0 - 24);
+      card.style.width = cw + "px";
+      card.style.top = (RH - 160) / 2 + "px";
+      card.style.left = (i % 2 ? W - cw - 12 : 12) + "px";
+    });
+    scene.dataset.bottom = Math.max(0, H - (y0 + L));
+  };
+  const render = p => {
+    if (!geo) return;
+    const { H, y0, cy, RH } = geo, n = rows.length;
+    // старт: первая полоса под нижним краем; финиш: последняя полоса ровно на знаке
+    const end = cy - RH / 2 - H - (n - 1) * RH, ty = end * p;
+    rows.forEach((r, i) => {
+      const top = H + i * RH + ty;
+      r.style.transform = `translate3d(0,${top.toFixed(1)}px,0)`;
+      $(".cs-logo", r).style.transform = `translate3d(0,${(y0 - top).toFixed(1)}px,0)`;
     });
   };
-  addScroll(update);
+  const tick = () => {
+    raf2 = 0;
+    if (cur === null || reduced) cur = target;
+    cur += (target - cur) * 0.12;
+    if (Math.abs(target - cur) < 0.0005) cur = target;
+    render(cur);
+    if (cur !== target) raf2 = requestAnimationFrame(tick);
+  };
+  const onScroll = () => {
+    const r = scene.getBoundingClientRect();
+    target = clamp(-r.top / (scene.offsetHeight - innerHeight));
+    if (!raf2) raf2 = requestAnimationFrame(tick);
+  };
+  const ro = new ResizeObserver(() => { layout(); cur = null; onScroll(); });
+  ro.observe(pin);
+  layout();
+  addScroll(onScroll);
 }
 
 /* модели листаются скроллом: секция закреплена, каждая треть прокрутки — своя модель */
@@ -655,10 +683,9 @@ function fixGaps() {
       // фото в начале стоят на 150 px ниже строки «Почему førm?»
       window.__whyStart = Math.max(0, tr.top - pr.top + ib.base + GAP - stage.offsetTop);
     } else if (s.classList.contains("concept-scene")) {
-      const pin = $(".concept-pin", s), text = $(".concept-text", s), p = $("p", text);
-      const tY = Math.max(24, (pin.clientHeight - text.offsetHeight) / 2);
-      top = tY + inkBox(p).top;
-      bottom = pin.clientHeight - Math.max(tY + text.offsetHeight, tY + text.offsetHeight / 2 + 125);
+      const text = $(".concept-text", s), p = $("p", text);
+      top = text.offsetTop + inkBox(p).top;
+      bottom = +s.dataset.bottom || 0;
     } else if (s.classList.contains("models-scene")) {
       const pin = $(".models-pin", s), m = $(".models", s);
       top = m.offsetTop; bottom = pin.clientHeight - (m.offsetTop + m.offsetHeight);
