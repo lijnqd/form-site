@@ -856,3 +856,34 @@ function setupWho() {
   addScroll(onScroll);
 }
 if (document.body.dataset.page !== "model") setupWho();
+
+/* фото обложки при скролле уменьшается и перетекает на место фото в манифесте */
+function setupMorph() {
+  const hero = $(".hero"), hImg = $(".hero > img.cover"), box = $(".say-photo");
+  if (!hero || !hImg || !box || reduced) return;
+  const m = document.createElement("div"); m.className = "morph";
+  const mi = document.createElement("img"); mi.src = hImg.currentSrc || hImg.src; mi.alt = ""; m.appendChild(mi);
+  document.body.appendChild(m);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  const update = () => {
+    if (!desktop()) { m.style.display = "none"; document.body.classList.remove("is-morphing"); $$(".hero h1, .hero .bar, #manifest > .label, #manifest > p").forEach(el => el.style.opacity = ""); return; }
+    const a = hero.getBoundingClientRect(), b = box.getBoundingClientRect();
+    const end = b.top + scrollY - (innerHeight - b.height) / 2;  // фото манифеста стоит по центру экрана
+    const p = clamp(scrollY / Math.max(1, end));
+    const fade = String(clamp(1 - p * 4));                       // заголовок и шапка уходят в начале движения
+    $$(".hero h1, .hero .bar").forEach(el => el.style.opacity = fade);
+    // текст манифеста проявляется, когда фото почти встало на место, и не путается с ним по дороге
+    $$("#manifest > .label, #manifest > p").forEach(el => el.style.opacity = String(clamp((p - .7) / .3)));
+    if (p <= 0 || p >= 1) { m.style.display = "none"; document.body.classList.remove("is-morphing"); return; }
+    const t = ease(p);
+    const x = lerp(a.left, b.left, t), y = lerp(a.top, b.top, t), w = lerp(a.width, b.width, t), h = lerp(a.height, b.height, t);
+    const cut = 40 * t;
+    m.style.cssText = `display:block;width:${w}px;height:${h}px;transform:translate3d(${x}px,${y}px,0);border-radius:12px;clip-path:polygon(0 0,100% 0,100% calc(100% - ${cut}px),calc(100% - ${cut}px) 100%,0 100%)`;
+    document.body.classList.add("is-morphing");
+  };
+  addScroll(update);
+  addEventListener("resize", update);
+  update();
+}
+if (document.body.dataset.page !== "model") setupMorph();
