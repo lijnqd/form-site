@@ -186,10 +186,11 @@ function setupConcept() {
       r.style.height = RH + "px";
       const lg = $(".cs-logo", r);
       lg.style.cssText = `left:${x0}px;width:${L}px;height:${L}px`;
-      const card = $(".pc", r), cw = Math.min(330, x0 - 24);
+      // карточки стоят вплотную к знаку, по очереди слева и справа
+      const card = $(".pc", r), cw = Math.min((W - 24) / 4, x0 - 32);
       card.style.width = cw + "px";
-      card.style.top = (RH - 160) / 2 + "px";
-      card.style.left = (i % 2 ? W - cw - 12 : 12) + "px";
+      card.style.top = (RH - 170) / 2 + "px";
+      card.style.left = (i % 2 ? x0 + L + 24 : x0 - 24 - cw) + "px";
     });
     scene.dataset.bottom = Math.max(0, H - (y0 + L));
   };
