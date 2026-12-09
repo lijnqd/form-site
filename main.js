@@ -114,6 +114,7 @@ function initHome() {
     g.innerHTML = s;
   }
   setupSplit();
+  setupHud();
   setupWhy();
   setupConcept();
   setupModelsScroll();
@@ -172,6 +173,64 @@ function setupStack() {
     }
   };
   addScroll(() => { measure(); if (!raf2) raf2 = requestAnimationFrame(tick); });
+}
+
+/* обложка: режим осмотра. Дом стоит на пунктирной орбите, его можно повернуть мышкой или ползунком,
+   в покое он чуть покачивается сам. Модели 01–04 меняют ссылку «Смотреть больше». */
+function setupHud() {
+  const hero = $(".hero.hud"); if (!hero) return;
+  const svg = $(".hud-orbit", hero), house = $(".hud-house", hero), sl = $(".hud-slider", hero), knob = $("i", sl), deg = $("#hud-deg"), cta = $(".hud-cta", hero);
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, at, p = svg) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); p.appendChild(e); return e; };
+  for (let x = 0; x <= 10; x++) { const s = document.createElement("s"); s.style.left = x * 10 + "%"; if (x === 5) s.className = "c"; sl.appendChild(s); }
+  let W = 0, H = 0, cx = 0, cy = 0, A = 0, B = 0, dots = [], labels = [], outer, inner;
+  const build = () => {
+    W = hero.clientWidth; H = hero.clientHeight; svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = "";
+    const m = W < 821;
+    cx = W / 2; cy = H * (m ? .7 : .67); A = W * (m ? .46 : .367); B = H * (m ? .07 : .136);
+    outer = el("ellipse", { cx, cy, rx: A, ry: B, fill: "none", stroke: "#F3F2F0", "stroke-opacity": .28, "stroke-dasharray": "4 6" });
+    inner = el("ellipse", { cx, cy, rx: A * .73, ry: B * .74, fill: "none", stroke: "#F3F2F0", "stroke-opacity": .1 });
+    dots = []; for (let d = 0; d < 360; d += 15) dots.push({ d, e: el("circle", { r: d % 90 ? 1.5 : 3, fill: "#F3F2F0" }) });
+    labels = m ? [] : [[0, "0°"], [90, "90°"], [180, "180°"], [270, "270°"]].map(([d, s]) => { const e = el("text", { fill: "#F3F2F0", "fill-opacity": .6, "font-size": 12, "font-family": "JetBrains Mono, monospace", "text-anchor": "middle" }); e.textContent = s; return { d, e }; });
+  };
+  let ang = 0, target = 0, drag = null, idle = -1e9, raf = 0, on = true;
+  const setT = v => { target = clamp(v, -180, 180); idle = performance.now(); };
+  const frame = now => {
+    raf = 0;
+    if (!drag && now - idle > 2500 && !reduced) target = Math.sin(now / 2600) * 22;
+    ang += (target - ang) * .08;
+    const vis = clamp(ang / 40, -1, 1) * 34;
+    house.style.transform = `rotateY(${vis.toFixed(2)}deg)`;
+    house.style.filter = `brightness(${(1 - Math.abs(vis) / 160).toFixed(3)})`;
+    dots.forEach(o => { const r = (o.d + ang) * Math.PI / 180; o.e.setAttribute("cx", (cx + A * Math.sin(r)).toFixed(1)); o.e.setAttribute("cy", (cy + B * Math.cos(r)).toFixed(1)); o.e.setAttribute("fill-opacity", (.25 + .65 * (Math.cos(r) + 1) / 2).toFixed(2)); });
+    labels.forEach(o => { const r = (o.d + ang) * Math.PI / 180, s = Math.sin(r), c = Math.cos(r); o.e.setAttribute("x", (cx + (A + 36) * s).toFixed(1)); o.e.setAttribute("y", (cy + (B + 24) * c + 4).toFixed(1)); o.e.setAttribute("fill-opacity", c < -.2 ? 0 : .6); });
+    knob.style.left = (50 + ang / 180 * 50).toFixed(2) + "%";
+    sl.setAttribute("aria-valuenow", Math.round(ang));
+    if (drag || Math.abs(target - ang) > .05 || now - idle > 2500) deg.textContent = Math.round(((ang % 360) + 360) % 360) + "°";
+    if (on) raf = requestAnimationFrame(frame);
+  };
+  const go = () => { if (!raf) raf = requestAnimationFrame(frame); };
+  new IntersectionObserver(es => { on = es[0].isIntersecting; if (on) go(); }).observe(hero);
+  build(); addEventListener("resize", build);
+  const skip = t => t.closest("a,button");
+  hero.addEventListener("pointerdown", e => {
+    if (skip(e.target)) return;
+    drag = { x: e.clientX, onSlider: !!e.target.closest(".hud-slider") }; hero.classList.add("drag"); hero.setPointerCapture(e.pointerId);
+    if (drag.onSlider) { const r = sl.getBoundingClientRect(); setT(((e.clientX - r.left) / r.width - .5) * 360); }
+  });
+  hero.addEventListener("pointermove", e => {
+    if (!drag) return;
+    if (drag.onSlider) { const r = sl.getBoundingClientRect(); setT(((e.clientX - r.left) / r.width - .5) * 360); }
+    else setT(target + (e.clientX - drag.x) * .45);
+    drag.x = e.clientX;
+  });
+  const up = () => { drag = null; hero.classList.remove("drag"); };
+  hero.addEventListener("pointerup", up); hero.addEventListener("pointercancel", up);
+  sl.addEventListener("keydown", e => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); setT(target + (e.key === "ArrowLeft" ? -15 : 15)); } });
+  $$(".hud-models button", hero).forEach(b => b.addEventListener("click", () => {
+    $$(".hud-models button", hero).forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    cta.href = `${cta.dataset.base}?m=${b.dataset.m}`;
+  }));
 }
 
 /* «Почему førm»: фото манифеста раскрывается на весь экран и гаснет, тёмный блок поднимается под ним,
