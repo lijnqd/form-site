@@ -265,9 +265,6 @@ function setupWhy() {
     const S2 = S1 + .22 * (scene.offsetHeight - vh);
     const e1 = io(clamp((y - S0) / Math.max(1, S2 - S0)));
     const f = io(clamp((e1 - .25) / .7));
-    // в конце ряд карточек поднимается и немного заезжает на заголовок, буквы видны сквозь стекло карточек
-    const fs = parseFloat(getComputedStyle(head).fontSize);
-    row.style.transform = `translate3d(0,${(-io(clamp((P - .45) / .4)) * (40 + .22 * fs)).toFixed(1)}px,0)`;
     words.forEach((w, j) => { const t = eo(clamp((P - .04 - j * .05) / .16)); w.style.transform = `translateY(${((1 - t) * 110).toFixed(1)}%)`; });
     cards.forEach((c, j) => {
       const t = eo(clamp((P - .16 - j * .06) / .24)), [dx, dy, dr] = from[j];
@@ -815,7 +812,8 @@ function fixGaps() {
   const inset = s => {
     let top = 0, bottom = 0;
     if (s.classList.contains("why-scene")) {
-      top = 0; bottom = 0; // тёмный блок идёт от края до края, отступы считаем от его границ
+      const pin = $(".why-pin", s), row = $(".why-row", s);
+      top = 0; bottom = pin.clientHeight - (row.offsetTop + row.offsetHeight); // до следующего блока считаем от низа карточек
     } else if (s.classList.contains("concept-scene")) {
       const text = $(".concept-text", s), p = $("p", text);
       top = text.offsetTop + inkBox(p).top;
