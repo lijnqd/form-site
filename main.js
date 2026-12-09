@@ -114,7 +114,7 @@ function initHome() {
     g.innerHTML = s;
   }
   setupSplit();
-  setupStack();
+  setupWhy();
   setupConcept();
   setupModelsScroll();
   setupReveal();
@@ -172,6 +172,59 @@ function setupStack() {
     }
   };
   addScroll(() => { measure(); if (!raf2) raf2 = requestAnimationFrame(tick); });
+}
+
+/* «Почему førm»: фото манифеста раскрывается на весь экран и гаснет, тёмный блок поднимается под ним,
+   затем фото сжимается в центральную карточку ряда и переворачивается в красную «Почему førm?».
+   Заголовок поднимается по словам, четыре карточки прилетают снизу. Всё привязано к скроллу. */
+function setupWhy() {
+  const scene = $(".why-scene"), photo = $(".say-photo");
+  if (!scene) return;
+  const slot = $(".why-slot", scene), cards = $$(".why-card", scene), words = $$(".why-h i", scene);
+  const pimg = photo && $("img", photo);
+  if (reduced || !photo || !pimg) return;
+  const io = t => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2), eo = t => 1 - Math.pow(1 - t, 3);
+  const mix = (a, b, t) => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), w: lerp(a.w, b.w, t), h: lerp(a.h, b.h, t) });
+  const fly = document.createElement("div"); fly.className = "why-fly"; fly.setAttribute("aria-hidden", "true");
+  fly.innerHTML = `<div class="in"><div class="fc"><img alt=""><i></i></div><div class="fc bk"></div></div>`;
+  $("img", fly).src = pimg.currentSrc || pimg.src; $(".bk", fly).textContent = slot.textContent.trim();
+  document.body.appendChild(fly);
+  const inner = $(".in", fly);
+  const from = [[-260, 560, -22], [-90, 640, 14], [90, 640, -14], [260, 560, 22]];
+  const reset = () => {
+    fly.style.display = "none"; photo.style.visibility = ""; slot.style.visibility = "";
+    cards.forEach(c => { c.style.transform = ""; c.style.opacity = ""; }); words.forEach(w => (w.style.transform = ""));
+  };
+  const update = () => {
+    if (!desktop()) return reset();
+    const vh = innerHeight, vw = document.documentElement.clientWidth, y = scrollY;
+    const pr = photo.getBoundingClientRect(), sr = scene.getBoundingClientRect();
+    const S0 = pr.top + y + pr.height / 2 - vh / 2;          // фото встало по центру экрана
+    const S1 = sr.top + y;                                    // тёмный блок дошёл до верха
+    const e1 = io(clamp((y - S0) / Math.max(1, S1 - S0)));
+    const P = clamp((y - S1) / Math.max(1, scene.offsetHeight - vh));
+    const e2 = io(clamp(P / .24)), f = io(clamp((P - .2) / .14));
+    words.forEach((w, j) => { const t = eo(clamp((P - .22 - j * .05) / .14)); w.style.transform = `translateY(${((1 - t) * 110).toFixed(1)}%)`; });
+    cards.forEach((c, j) => {
+      const t = eo(clamp((P - .36 - j * .06) / .22)), [dx, dy, dr] = from[j];
+      c.style.transform = t >= 1 ? "" : `translate(${(dx * (1 - t)).toFixed(1)}px,${(dy * (1 - t)).toFixed(1)}px) rotate(${(dr * (1 - t)).toFixed(2)}deg)`;
+      c.style.opacity = t > 0 ? "1" : "0";
+    });
+    if (e1 <= 0) { fly.style.display = "none"; photo.style.visibility = ""; slot.style.visibility = "hidden"; return; }
+    photo.style.visibility = "hidden";
+    const A = { x: pr.left, y: (vh - pr.height) / 2, w: pr.width, h: pr.height }, V = { x: 0, y: 0, w: vw, h: vh };
+    const b = slot.getBoundingClientRect(), B = { x: b.left, y: b.top, w: b.width, h: b.height };
+    let R, dim, c, r;
+    if (P <= 0) { R = mix(A, V, e1); dim = .85 * clamp((e1 - .35) / .65); c = 40 * (1 - e1); r = 12 * (1 - e1); }
+    else { R = mix(V, B, e2); dim = .85 * (1 - clamp((e2 - .3) / .7)); c = 40 * e2; r = 4 * e2; }
+    const done = f >= 1;
+    slot.style.visibility = done ? "" : "hidden";
+    if (done) { fly.style.display = "none"; return; }
+    fly.style.cssText = `display:block;width:${R.w.toFixed(1)}px;height:${R.h.toFixed(1)}px;transform:translate3d(${R.x.toFixed(1)}px,${R.y.toFixed(1)}px,0);--dim:${dim.toFixed(3)};--c:${c.toFixed(1)}px;--r:${r.toFixed(1)}px`;
+    inner.style.transform = `rotateY(${(180 * f).toFixed(1)}deg)`;
+  };
+  addScroll(update);
+  addEventListener("resize", update);
 }
 
 /* концепт: полосы с принципами поднимаются снизу вверх через знак førm,
@@ -699,12 +752,7 @@ function fixGaps() {
   const inset = s => {
     let top = 0, bottom = 0;
     if (s.classList.contains("why-scene")) {
-      const pin = $(".why-pin", s), track = $(".marquee .track", s), span = $(".marquee .track span", s), stage = $(".why-stage", s);
-      const pr = pin.getBoundingClientRect(), tr = track.getBoundingClientRect(), ib = inkBox(span);
-      top = tr.top - pr.top + ib.top;
-      bottom = pin.clientHeight - (stage.offsetTop + stage.offsetHeight);
-      // фото в начале стоят на 150 px ниже строки «Почему førm?»
-      window.__whyStart = Math.max(0, tr.top - pr.top + ib.base + GAP - stage.offsetTop);
+      top = 0; bottom = 0; // тёмный блок идёт от края до края, отступы считаем от его границ
     } else if (s.classList.contains("concept-scene")) {
       const text = $(".concept-text", s), p = $("p", text);
       top = text.offsetTop + inkBox(p).top;
@@ -900,4 +948,5 @@ function setupMorph() {
   addEventListener("resize", update);
   update();
 }
-if (document.body.dataset.page !== "model") setupMorph();
+// перетекание обложки в манифест выключено: между ними теперь стоит «Концепт»
+// if (document.body.dataset.page !== "model") setupMorph();
