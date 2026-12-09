@@ -63,7 +63,7 @@ img{display:block;max-width:100%}
 @keyframes run{to{transform:translateX(-50%)}}
 
 /* ===== why: фото манифеста раскрывается на весь экран, гаснет и собирается в красную карточку ===== */
-.why-scene{position:relative;height:340vh;margin:0 calc(-1 * var(--gut));color:var(--ink)}
+.why-scene{position:relative;height:280vh;margin:0 calc(-1 * var(--gut));color:var(--ink)}
 .why-pin{position:sticky;top:0;height:100svh;overflow:hidden;display:flex;flex-direction:column;justify-content:center;gap:40px;padding:0 var(--gut)}
 .why-h{margin:0 0 -.16em;text-align:center;font-family:var(--f-display);font-weight:500;font-size:clamp(56px,8.7vw,132px);line-height:1;letter-spacing:-.03em}
 .why-h span{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.16em}

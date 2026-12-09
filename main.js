@@ -201,15 +201,17 @@ function setupWhy() {
     const pr = photo.getBoundingClientRect(), sr = scene.getBoundingClientRect();
     const S0 = pr.top + y + pr.height / 2 - vh / 2;          // фото встало по центру экрана
     const S1 = sr.top + y;                                    // тёмный блок дошёл до верха
-    const e1 = io(clamp((y - S0) / Math.max(1, S1 - S0)));
     const P = clamp((y - S1) / Math.max(1, scene.offsetHeight - vh));
-    const e2 = io(clamp(P / .24)), f = io(clamp((P - .2) / .14));
+    // фото сразу уменьшается до карточки и по дороге переворачивается: путь от центра экрана до места в ряду
+    const S2 = S1 + .22 * (scene.offsetHeight - vh);
+    const e1 = io(clamp((y - S0) / Math.max(1, S2 - S0)));
+    const f = io(clamp((e1 - .25) / .7));
     // в конце ряд карточек поднимается и немного заезжает на заголовок, буквы видны сквозь стекло карточек
     const fs = parseFloat(getComputedStyle(head).fontSize);
-    row.style.transform = `translate3d(0,${(-eo(clamp((P - .8) / .14)) * (40 + .22 * fs)).toFixed(1)}px,0)`;
-    words.forEach((w, j) => { const t = eo(clamp((P - .22 - j * .05) / .14)); w.style.transform = `translateY(${((1 - t) * 110).toFixed(1)}%)`; });
+    row.style.transform = `translate3d(0,${(-io(clamp((P - .45) / .4)) * (40 + .22 * fs)).toFixed(1)}px,0)`;
+    words.forEach((w, j) => { const t = eo(clamp((P - .04 - j * .05) / .16)); w.style.transform = `translateY(${((1 - t) * 110).toFixed(1)}%)`; });
     cards.forEach((c, j) => {
-      const t = eo(clamp((P - .36 - j * .06) / .22)), [dx, dy, dr] = from[j];
+      const t = eo(clamp((P - .16 - j * .06) / .24)), [dx, dy, dr] = from[j];
       c.style.transform = t >= 1 ? "" : `translate(${(dx * (1 - t)).toFixed(1)}px,${(dy * (1 - t)).toFixed(1)}px) rotate(${(dr * (1 - t)).toFixed(2)}deg)`;
       c.style.opacity = t > 0 ? "1" : "0";
     });
@@ -218,13 +220,12 @@ function setupWhy() {
     const A = { x: pr.left, y: (vh - pr.height) / 2, w: pr.width, h: pr.height }, V = { x: 0, y: 0, w: vw, h: vh };
     const b = slot.getBoundingClientRect(), B = { x: b.left, y: b.top, w: b.width, h: b.height };
     let R, dim, c, r;
-    if (P <= 0) { R = mix(A, V, e1); dim = .85 * clamp((e1 - .35) / .65); c = 40 * (1 - e1); r = 12 * (1 - e1); }
-    else { R = mix(V, B, e2); dim = .85 * (1 - clamp((e2 - .3) / .7)); c = 40 * e2; r = 4 * e2; }
-    const done = f >= 1;
+    R = mix(A, B, e1); dim = 0; c = 40; r = lerp(12, 4, e1);
+    const done = e1 >= 1;
     slot.style.visibility = done ? "" : "hidden";
     if (done) { fly.style.display = "none"; return; }
     fly.style.cssText = `display:block;width:${R.w.toFixed(1)}px;height:${R.h.toFixed(1)}px;transform:translate3d(${R.x.toFixed(1)}px,${R.y.toFixed(1)}px,0);--dim:${dim.toFixed(3)};--c:${c.toFixed(1)}px;--r:${r.toFixed(1)}px`;
-    inner.style.transform = `rotateY(${(180 * f).toFixed(1)}deg)`;
+    inner.style.transform = `rotateZ(${(-10 * Math.sin(Math.PI * e1)).toFixed(2)}deg) rotateY(${(180 * f).toFixed(1)}deg)`;
   };
   addScroll(update);
   addEventListener("resize", update);
