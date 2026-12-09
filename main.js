@@ -182,7 +182,7 @@ function setupWhy() {
   if (!scene) return;
   const slot = $(".why-slot", scene), cards = $$(".why-card", scene), words = $$(".why-h i", scene);
   const pimg = photo && $("img", photo);
-  if (reduced || !photo || !pimg) return;
+  if (reduced || !photo || !pimg) { scene.classList.add("dark"); return; }
   const io = t => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2), eo = t => 1 - Math.pow(1 - t, 3);
   const mix = (a, b, t) => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), w: lerp(a.w, b.w, t), h: lerp(a.h, b.h, t) });
   const fly = document.createElement("div"); fly.className = "why-fly"; fly.setAttribute("aria-hidden", "true");
@@ -192,7 +192,7 @@ function setupWhy() {
   const inner = $(".in", fly);
   const from = [[-260, 560, -22], [-90, 640, 14], [90, 640, -14], [260, 560, 22]];
   const reset = () => {
-    fly.style.display = "none"; photo.style.visibility = ""; slot.style.visibility = "";
+    fly.style.display = "none"; photo.style.visibility = ""; slot.style.visibility = ""; scene.classList.add("dark");
     cards.forEach(c => { c.style.transform = ""; c.style.opacity = ""; }); words.forEach(w => (w.style.transform = ""));
   };
   const update = () => {
@@ -204,6 +204,7 @@ function setupWhy() {
     const e1 = io(clamp((y - S0) / Math.max(1, S1 - S0)));
     const P = clamp((y - S1) / Math.max(1, scene.offsetHeight - vh));
     const e2 = io(clamp(P / .24)), f = io(clamp((P - .2) / .14));
+    scene.classList.toggle("dark", e1 >= 1 || P > 0);              // тёмный фон включается, только когда фото закрыло весь экран
     words.forEach((w, j) => { const t = eo(clamp((P - .22 - j * .05) / .14)); w.style.transform = `translateY(${((1 - t) * 110).toFixed(1)}%)`; });
     cards.forEach((c, j) => {
       const t = eo(clamp((P - .36 - j * .06) / .22)), [dx, dy, dr] = from[j];

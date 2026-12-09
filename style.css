@@ -63,9 +63,10 @@ img{display:block;max-width:100%}
 @keyframes run{to{transform:translateX(-50%)}}
 
 /* ===== why: фото манифеста раскрывается на весь экран, гаснет и собирается в красную карточку ===== */
-.why-scene{position:relative;height:340vh;margin:0 calc(-1 * var(--gut));background:#141414;color:#F3F2F0}
-.why-pin{position:sticky;top:0;height:100svh;overflow:hidden;display:flex;flex-direction:column;justify-content:center;gap:clamp(40px,9vh,100px);padding:0 var(--gut)}
-.why-h{margin:0;text-align:center;font-family:var(--f-display);font-weight:500;font-size:clamp(56px,8.7vw,132px);line-height:1;letter-spacing:-.03em}
+.why-scene{position:relative;height:340vh;margin:0 calc(-1 * var(--gut));color:#F3F2F0}
+.why-scene.dark{background:#141414}
+.why-pin{position:sticky;top:0;height:100svh;overflow:hidden;display:flex;flex-direction:column;justify-content:center;gap:40px;padding:0 var(--gut)}
+.why-h{margin:0 0 -.16em;text-align:center;font-family:var(--f-display);font-weight:500;font-size:clamp(56px,8.7vw,132px);line-height:1;letter-spacing:-.03em}
 .why-h span{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.16em}
 .why-h i{display:inline-block;font-style:normal}
 .why-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
@@ -80,7 +81,7 @@ img{display:block;max-width:100%}
 .why-fly .fc i{position:absolute;inset:0;background:#141414;opacity:var(--dim,0)}
 .why-fly .bk{background:#8B1A14;color:#F3F2F0;display:grid;place-items:center;font-family:var(--f-display);font-size:clamp(16px,1.6vw,24px);transform:rotateY(180deg)}
 @media (max-width:820px){
-  .why-scene{height:auto}
+  .why-scene{height:auto;background:#141414}
   .why-pin{position:static;height:auto;padding:72px var(--gut);gap:40px}
   .why-row{grid-template-columns:1fr 1fr}
   .why-slot{grid-column:1/-1;aspect-ratio:auto;min-height:110px;order:-1}
