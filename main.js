@@ -115,7 +115,8 @@ function initHome() {
   }
   setupPreloader();
   setupSplit();
-  setupHud();
+  // тяжёлую обложку запускаем после первого кадра прелоадера, чтобы он появлялся мгновенно
+  window.__preOn ? requestAnimationFrame(() => setTimeout(setupHud, 0)) : setupHud();
   setupWhy();
   setupConcept();
   setupModelsScroll();
@@ -193,20 +194,21 @@ function setupPreloader() {
   let pw, ph, img, p32;
   const size = () => { pw = Math.ceil(innerWidth / PS); ph = Math.ceil(innerHeight / PS); cv.width = pw; cv.height = ph; img = ctx.createImageData(pw, ph); p32 = new Uint32Array(img.data.buffer); };
   size(); addEventListener("resize", size);
-  let loaded = document.readyState === "complete"; addEventListener("load", () => (loaded = true));
+  // ждём только разметку и шрифты, а не все картинки страницы: так загрузка идёт меньше секунды
+  let loaded = false; (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => (loaded = true));
   let prog = 0, t0 = performance.now(), last = t0, closeAt = -1;
   const frame = now => {
-    const dt = Math.min(.05, (now - last) / 1000), tt = (now - t0) / 1000; last = now;
-    prog = Math.min(loaded ? 1 : .9, prog + dt * (.3 + .22 * Math.random()) * (prog > .7 ? .7 : 1));
+    const dt = Math.min(.12, (now - last) / 1000), tt = (now - t0) / 1000; last = now;
+    prog = Math.min(loaded ? 1 : .9, prog + dt * (1.6 + .6 * Math.random()));
     num.textContent = String(Math.round(prog * 100)).padStart(3, "0");
     if (prog >= 1 && closeAt < 0) {
       closeAt = tt;
       // кадр замирает, белые пиксели колец становятся стартовыми точками дома, слой плавно гаснет поверх
       const pts = [];
       for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) if (p32[y * pw + x] === INK) pts.push(x * PS + PS / 2, y * PS + PS / 2);
-      window.__startHouse && window.__startHouse(pts);
-      pre.style.transition = "opacity .7s ease"; pre.style.opacity = "0";
-      setTimeout(() => { pre.remove(); document.documentElement.classList.remove("pre-lock"); window.lenis && lenis.start(); dispatchEvent(new Event("resize")); }, 750);
+      window.__housePts = pts; window.__startHouse && window.__startHouse(pts);
+      pre.style.transition = "opacity .4s ease"; pre.style.opacity = "0";
+      setTimeout(() => { pre.remove(); document.documentElement.classList.remove("pre-lock"); window.lenis && lenis.start(); dispatchEvent(new Event("resize")); }, 420);
       return;
     }
     const c = 0;
@@ -316,18 +318,23 @@ function buildModel(M){
     out.push({p,n,kind});}
   return out;
 }
-const TG=MODELS.map(buildModel);
+// сразу строим только первую модель, остальные три — потом, в паузах, чтобы страница открывалась быстро
+const TG=MODELS.map((M,j)=>j?null:buildModel(M));
 /* ---------- knot (trefoil) the cloud flows along before it becomes the house ---------- */
 const knot=(t,o)=>{const x=Math.sin(t)+2*Math.sin(2*t),y=Math.cos(t)-2*Math.cos(2*t),z=-Math.sin(3*t);return [x*1.25+o[0],y*1.25+o[1],z*1.4+o[2]];};
 let P=TG[0].map((t,i)=>{const a=Math.random()*6.283,rr=Math.pow(Math.random(),.6)*.55;
   return {st:[(Math.random()*2-1)*9,(Math.random()*2-1)*5,(Math.random()*2-1)*4],t:Math.random()*6.283,sp:.08+Math.random()*.12,off:[Math.cos(a)*rr,Math.sin(a)*rr,(Math.random()-.5)*.5],
-    tg:TG.map(m=>m[i].p),nm:TG.map(m=>m[i].n),kd:TG.map(m=>m[i].kind),red:Math.random()<.3,delay:Math.random()*.35,
+    tg:[TG[0][i].p],nm:[TG[0][i].n],kd:[TG[0][i].kind],red:Math.random()<.3,delay:Math.random()*.35,
     sw:[Math.random()*2-1,Math.random()*2-1,Math.random()*2-1],
-    x:0,y:0,z:0,vx:0,vy:0,ph:Math.random()*6.283,s:.75+Math.random()*.7};});
+    x:0,y:0,z:0,vx:0,vy:0,ph:Math.random()*6.283,s:.75+Math.random()*.7,ix:i};});
 /* ---------- timeline: knot → 01, then 01 → 02 → 03 → 04 → 01 … ---------- */
-const INTRO=0,ASM=2.4,MORPH=2;let cur=0,nxt=1,morphAt=-1,tNow=0,asmAt=window.__preOn?-1:0;
+const ensure=j=>{if(TG[j])return;const t=TG[j]=buildModel(MODELS[j]);for(let i=0;i<P.length;i++){const q=P[i],s=t[q.ix];q.tg[j]=s.p;q.nm[j]=s.n;q.kd[j]=s.kind;}};
+const idle=window.requestIdleCallback||(f=>setTimeout(f,200));
+const later=j=>{if(j>=MODELS.length)return;idle(()=>{ensure(j);later(j+1);},{timeout:3000});};
+const INTRO=0,ASM=1.3,MORPH=2;let cur=0,nxt=1,morphAt=-1,tNow=0,asmAt=window.__preOn?-1:0;if(asmAt===0)setTimeout(()=>later(1),(ASM+.3)*1000);
 // прелоадер отдаёт экранные координаты своих белых пикселей: точки дома стартуют прямо из колец
-window.__startHouse=pts=>{if(asmAt>=0)return;asmAt=tNow;if(pts&&pts.length){const r=hero.getBoundingClientRect();for(const q of P){const k=(Math.random()*pts.length/2|0)*2;q.ss=[pts[k]-r.left+(Math.random()-.5)*5,pts[k+1]-r.top+(Math.random()-.5)*5];}}};
+window.__startHouse=pts=>{if(asmAt>=0)return;asmAt=tNow;setTimeout(()=>later(1),(ASM+.3)*1000);if(pts&&pts.length){const r=hero.getBoundingClientRect();for(const q of P){const k=(Math.random()*pts.length/2|0)*2;q.ss=[pts[k]-r.left+(Math.random()-.5)*5,pts[k+1]-r.top+(Math.random()-.5)*5];}}};
+if(window.__housePts)window.__startHouse(window.__housePts);
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 let yaw=.5,pitch=-.06,dragYaw=0,dragging=null,mouse={x:-1e4,y:-1e4};
 frame.addEventListener('pointerdown',e=>{if(e.target.closest('a,button'))return;dragging={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY};frame.classList.add('drag');frame.setPointerCapture(e.pointerId);});
@@ -335,7 +342,7 @@ frame.addEventListener('pointermove',e=>{const r=frame.getBoundingClientRect();m
   if(dragging){dragYaw+=(e.clientX-dragging.x)*.008;pitch=clampv(pitch+(e.clientY-dragging.y)*.004,-.9,.4);dragging.x=e.clientX;dragging.y=e.clientY;}});
 frame.addEventListener('pointerleave',()=>{mouse.x=mouse.y=-1e4;});
 const chips=[...hero.querySelectorAll('.hud-models button')];
-const goTo=i=>{if(morphAt>=0||asmAt<0||tNow<asmAt+ASM||i===cur)return;nxt=i;morphAt=tNow;};
+const goTo=i=>{ensure(i);if(morphAt>=0||asmAt<0||tNow<asmAt+ASM||i===cur)return;nxt=i;morphAt=tNow;};
 chips.forEach((b,i)=>b.addEventListener('click',()=>goTo(i)));
 const up=e=>{if(dragging&&e.type==='pointerup'&&Math.hypot(e.clientX-dragging.sx,e.clientY-dragging.sy)<6&&morphAt<0&&asmAt>=0&&tNow>asmAt+ASM){goTo((cur+1)%MODELS.length);}dragging=null;frame.classList.remove('drag');};frame.addEventListener('pointerup',up);frame.addEventListener('pointercancel',up);
 
@@ -343,6 +350,7 @@ const t0=performance.now();let last=t0;let lastRaw=t0,fa=16,fc=0,thin=0;
 function frameLoop(now){
   if(!onScreen){raf=0;return;}
   const dt=Math.min(.05,(now-last)/1000);last=now;const tt=(now-t0)/1000;tNow=tt;
+  if(asmAt<0){raf=requestAnimationFrame(frameLoop);return;}  // пока идёт прелоадер, дом под ним не рисуем
   // слабая машина: если после сборки кадр стабильно дольше 24 мс, прореживаем точки (равномерно, чтобы не пропадали детали)
   if(asmAt>=0&&tt>asmAt+ASM+.5&&thin<2){fa=fa*.9+(now-lastRaw)*.1;if(++fc>90){if(fa>24){P=P.filter((_,i)=>i%4!==3);thin++;}fc=0;fa=16;}}lastRaw=now;
   // phase: intro, then hold the current model until a click starts the morph
@@ -1107,6 +1115,9 @@ function setupWho() {
   if (!scene) return;
   const pin = $(".who-pin", scene), grid = $(".who-grid", scene), items = $$(".wi", scene), imgs = $$(".who-img img", scene), tabs = $$(".who-tabs button", scene);
   if (!grid || !items.length) return;
+  // все фото декодируем заранее, чтобы на смене не было рывка
+  imgs.forEach(im => { im.loading = "eager"; im.decode && im.decode().catch(() => {}); });
+  let place = () => {};
   const n = items.length, EASE = "cubic-bezier(.7,0,.2,1)";
   let cur = 0, z = 1;
   const slide = (el, from, to, o = {}) => { el.getAnimations().forEach(a => a.cancel()); el.style.transform = to; return reduced ? null : el.animate([{ transform: from }, { transform: to }], { duration: 800, easing: EASE, ...o }); };
@@ -1121,33 +1132,27 @@ function setupWho() {
     slide(pa, "translateY(0)", `translateY(${-dir * 110}%)`, { duration: 550, delay: 60 });
     slide(hb, `translateY(${dir * 110}%)`, "translateY(0)", { duration: 750, delay: 320, fill: "backwards" });
     slide(pb, `translateY(${dir * 110}%)`, "translateY(0)", { duration: 750, delay: 400, fill: "backwards" });
-    // фото
-    const ia = imgs[a], ib = imgs[b];
-    imgs.forEach(im => { if (im !== ia && im !== ib) { im.classList.remove("on"); im.getAnimations().forEach(x => x.cancel()); im.style.transform = ""; } });
-    ib.classList.add("on");
-    const done = () => { if (imgs[cur] !== ia) { ia.classList.remove("on"); ia.style.transform = ""; } };
-    if (dir > 0) {
-      ia.style.zIndex = ++z; ib.style.zIndex = ++z;
-      slide(ib, "translateY(100%)", "translateY(0)", { duration: 1000 });
-      const an = slide(ia, "translateY(0)", "translateY(-22%)", { duration: 1000 });
-      an ? (an.onfinish = done) : done();
-    } else {
-      ib.style.zIndex = ++z; ia.style.zIndex = ++z;
-      slide(ib, "translateY(-22%)", "translateY(0)", { duration: 1000 });
-      const an = slide(ia, "translateY(0)", "translateY(100%)", { duration: 1000 });
-      an ? (an.onfinish = done) : done();
-    }
   };
   const range = () => Math.max(1, scene.offsetHeight - innerHeight);
   tabs.forEach((t, i) => t.addEventListener("click", () => {
-    if (!desktop()) return show(i);
-    const y = scene.getBoundingClientRect().top + scrollY + (i + .5) / n * range();
+    if (!desktop()) { place(i); return show(i); }
+    const y = scene.getBoundingClientRect().top + scrollY + i / (n - 1) * range() + 2;
     window.lenis ? lenis.scrollTo(y) : scrollTo({ top: y, behavior: "smooth" });
   }));
+  // фото привязаны прямо к скроллу: следующее выезжает снизу ровно на столько, насколько прокрутили, старое чуть уходит вверх
+  place = v => imgs.forEach((im, i) => {
+    const enter = i ? clamp(v - (i - 1)) : 1, leave = clamp(v - i);
+    const vis = enter > 0 && leave < 1;
+    im.classList.toggle("on", vis);
+    if (vis) { im.style.zIndex = i + 1; im.style.transform = `translate3d(0,${((1 - enter) * 100 - leave * 22).toFixed(3)}%,0)`; }
+  });
   const onScroll = () => {
     if (!desktop()) return;
-    const p = clamp(-scene.getBoundingClientRect().top / range());
-    show(Math.min(n - 1, Math.floor(p * n)));
+    const raw = clamp(-scene.getBoundingClientRect().top / range()) * (n - 1);
+    const k = Math.min(n - 2, Math.floor(raw)), f = raw - k, hold = .15;
+    const v = k + clamp((f - hold) / (1 - 2 * hold));
+    place(v);
+    show(Math.round(v));
   };
   const ro = new ResizeObserver(() => { scene.dataset.bottom = Math.max(0, pin.clientHeight - (grid.offsetTop + grid.offsetHeight)); });
   ro.observe(pin);
