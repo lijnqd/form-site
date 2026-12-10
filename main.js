@@ -1121,7 +1121,6 @@ function setupWho() {
   if (!grid || !items.length) return;
   // все фото декодируем заранее, чтобы на смене не было рывка
   imgs.forEach(im => { im.loading = "eager"; im.decode && im.decode().catch(() => {}); });
-  let place = () => {};
   const n = items.length, EASE = "cubic-bezier(.7,0,.2,1)";
   let cur = 0, z = 1;
   const slide = (el, from, to, o = {}) => { el.getAnimations().forEach(a => a.cancel()); el.style.transform = to; return reduced ? null : el.animate([{ transform: from }, { transform: to }], { duration: 800, easing: EASE, ...o }); };
@@ -1137,29 +1136,20 @@ function setupWho() {
     slide(hb, `translateY(${dir * 110}%)`, "translateY(0)", { duration: 450, delay: 80, fill: "backwards" });
     slide(pb, `translateY(${dir * 110}%)`, "translateY(0)", { duration: 450, delay: 120, fill: "backwards" });
   };
-  const range = () => Math.max(1, scene.offsetHeight - innerHeight);
-  tabs.forEach((t, i) => t.addEventListener("click", () => {
-    if (!desktop()) { place(i); return show(i); }
-    const y = scene.getBoundingClientRect().top + scrollY + i / (n - 1) * range() + 2;
-    window.lenis ? lenis.scrollTo(y) : scrollTo({ top: y, behavior: "smooth" });
-  }));
-  // фото привязаны прямо к скроллу: следующее выезжает снизу ровно на столько, насколько прокрутили, старое чуть уходит вверх
-  place = v => imgs.forEach((im, i) => {
-    const enter = i ? clamp(v - (i - 1)) : 1, leave = clamp(v - i);
-    const vis = enter > 0 && leave < 1;
-    im.classList.toggle("on", vis);
-    if (vis) { im.style.zIndex = i + 1; im.style.transform = `translate3d(0,${((1 - enter) * 100 - leave * 22).toFixed(3)}%,0)`; }
-  });
-  const onScroll = () => {
-    if (!desktop()) return;
-    const raw = clamp(-scene.getBoundingClientRect().top / range()) * (n - 1);
-    const v = raw;  // без пауз: фото идёт ровно за скроллом
-    place(v);
-    show(Math.round(v));
+  // фото меняется только по кнопкам: новое выезжает снизу поверх старого (назад — старое уезжает вниз)
+  const swap = (a, b, dir) => {
+    const ia = imgs[a], ib = imgs[b];
+    imgs.forEach(im => { if (im !== ia && im !== ib) { im.classList.remove("on"); im.getAnimations().forEach(x => x.cancel()); im.style.transform = ""; } });
+    ib.classList.add("on");
+    const done = () => { if (imgs[cur] !== ia) { ia.classList.remove("on"); ia.style.transform = ""; } };
+    ia.style.zIndex = dir > 0 ? 1 : 2; ib.style.zIndex = dir > 0 ? 2 : 1;
+    slide(ib, dir > 0 ? "translate3d(0,100%,0)" : "translate3d(0,-22%,0)", "translate3d(0,0,0)", { duration: 900 });
+    const an = slide(ia, "translate3d(0,0,0)", dir > 0 ? "translate3d(0,-22%,0)" : "translate3d(0,100%,0)", { duration: 900 });
+    an ? (an.onfinish = done) : done();
   };
+  tabs.forEach((t, i) => t.addEventListener("click", () => { const a = cur; if (i === a) return; show(i); swap(a, i, i > a ? 1 : -1); }));
   const ro = new ResizeObserver(() => { scene.dataset.bottom = Math.max(0, pin.clientHeight - (grid.offsetTop + grid.offsetHeight)); });
   ro.observe(pin);
-  addScroll(onScroll);
 }
 if (document.body.dataset.page !== "model") setupWho();
 
