@@ -269,7 +269,7 @@ const resize=()=>{DPR=1;W=frame.clientWidth;H=frame.clientHeight;cv.width=W;cv.h
 new ResizeObserver(resize).observe(frame);resize();
 
 /* ---------- four models from the sketch (rounded shells, solar roof, door + lock, windows) ---------- */
-const N=Math.round(Math.min(64000,Math.max(30000,innerWidth*42)));
+const N=Math.round(Math.min(120000,Math.max(50000,innerWidth*80)));
 const clampv=(v,a,b)=>Math.max(a,Math.min(b,v));
 const MODELS=[
  {name:'førm 01',L:6.5,porch:false,door:[-2.35,-1.3],wins:[[-.15,2.85]]},
@@ -319,7 +319,7 @@ function buildModel(M){
 const TG=MODELS.map(buildModel);
 /* ---------- knot (trefoil) the cloud flows along before it becomes the house ---------- */
 const knot=(t,o)=>{const x=Math.sin(t)+2*Math.sin(2*t),y=Math.cos(t)-2*Math.cos(2*t),z=-Math.sin(3*t);return [x*1.25+o[0],y*1.25+o[1],z*1.4+o[2]];};
-const P=TG[0].map((t,i)=>{const a=Math.random()*6.283,rr=Math.pow(Math.random(),.6)*.55;
+let P=TG[0].map((t,i)=>{const a=Math.random()*6.283,rr=Math.pow(Math.random(),.6)*.55;
   return {st:[(Math.random()*2-1)*9,(Math.random()*2-1)*5,(Math.random()*2-1)*4],t:Math.random()*6.283,sp:.08+Math.random()*.12,off:[Math.cos(a)*rr,Math.sin(a)*rr,(Math.random()-.5)*.5],
     tg:TG.map(m=>m[i].p),nm:TG.map(m=>m[i].n),kd:TG.map(m=>m[i].kind),red:Math.random()<.3,delay:Math.random()*.35,
     sw:[Math.random()*2-1,Math.random()*2-1,Math.random()*2-1],
@@ -329,7 +329,7 @@ const INTRO=0,ASM=2.4,MORPH=2;let cur=0,nxt=1,morphAt=-1,tNow=0,asmAt=window.__p
 // прелоадер отдаёт экранные координаты своих белых пикселей: точки дома стартуют прямо из колец
 window.__startHouse=pts=>{if(asmAt>=0)return;asmAt=tNow;if(pts&&pts.length){const r=hero.getBoundingClientRect();for(const q of P){const k=(Math.random()*pts.length/2|0)*2;q.ss=[pts[k]-r.left+(Math.random()-.5)*5,pts[k+1]-r.top+(Math.random()-.5)*5];}}};
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
-let yaw=.5,pitch=-.32,dragYaw=0,dragging=null,mouse={x:-1e4,y:-1e4};
+let yaw=.5,pitch=-.06,dragYaw=0,dragging=null,mouse={x:-1e4,y:-1e4};
 frame.addEventListener('pointerdown',e=>{if(e.target.closest('a,button'))return;dragging={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY};frame.classList.add('drag');frame.setPointerCapture(e.pointerId);});
 frame.addEventListener('pointermove',e=>{const r=frame.getBoundingClientRect();mouse.x=e.clientX-r.left;mouse.y=e.clientY-r.top;
   if(dragging){dragYaw+=(e.clientX-dragging.x)*.008;pitch=clampv(pitch+(e.clientY-dragging.y)*.004,-.9,.4);dragging.x=e.clientX;dragging.y=e.clientY;}});
@@ -339,10 +339,12 @@ const goTo=i=>{if(morphAt>=0||asmAt<0||tNow<asmAt+ASM||i===cur)return;nxt=i;morp
 chips.forEach((b,i)=>b.addEventListener('click',()=>goTo(i)));
 const up=e=>{if(dragging&&e.type==='pointerup'&&Math.hypot(e.clientX-dragging.sx,e.clientY-dragging.sy)<6&&morphAt<0&&asmAt>=0&&tNow>asmAt+ASM){goTo((cur+1)%MODELS.length);}dragging=null;frame.classList.remove('drag');};frame.addEventListener('pointerup',up);frame.addEventListener('pointercancel',up);
 
-const t0=performance.now();let last=t0;
+const t0=performance.now();let last=t0;let lastRaw=t0,fa=16,fc=0,thin=0;
 function frameLoop(now){
   if(!onScreen){raf=0;return;}
   const dt=Math.min(.05,(now-last)/1000);last=now;const tt=(now-t0)/1000;tNow=tt;
+  // слабая машина: если после сборки кадр стабильно дольше 24 мс, прореживаем точки (равномерно, чтобы не пропадали детали)
+  if(asmAt>=0&&tt>asmAt+ASM+.5&&thin<2){fa=fa*.9+(now-lastRaw)*.1;if(++fc>90){if(fa>24){P=P.filter((_,i)=>i%4!==3);thin++;}fc=0;fa=16;}}lastRaw=now;
   // phase: intro, then hold the current model until a click starts the morph
   let mode,iA=cur,iB=nxt,u=0,label;
   if(RM){mode='hold';label=MODELS[cur].name;}
@@ -353,7 +355,9 @@ function frameLoop(now){
   stageEl.textContent=label;
   const act=morphAt>=0?nxt:cur;chips.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===act)));if(cta&&chips[act])cta.href=`${cta.dataset.base}?m=${chips[act].dataset.m}`;
   const solid=mode==='knot'?0:mode==='asm'?u:1;
-  yaw+=dt*.25*(1-solid);const ry=yaw*(1-solid)+solid*(Math.sin(tt*.35)*.65+.35)+dragYaw,cy=Math.cos(ry),sy=Math.sin(ry),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  yaw+=dt*.25*(1-solid);// дом собирается анфас, прямо в камеру; лёгкое покачивание начинается только после сборки
+  const ts=asmAt<0?0:Math.max(0,tt-asmAt-ASM),sway=Math.sin(ts*.3)*.5*Math.min(1,ts/4);
+  const ry=sway+dragYaw,cy=Math.cos(ry),sy=Math.sin(ry),cp=Math.cos(pitch),sp=Math.sin(pitch);
   const scale=Math.min(W*(W<700?.1:.082),H*.125), cx=W*.5, cyy=H*(W<700?.55:.61), cam=16;
   alpha.fill(0);
   const GS=4,gw=Math.ceil(W/GS),gh=Math.ceil(H/GS);if(!zb||zb.length!==gw*gh)zb=new Float32Array(gw*gh);zb.fill(-1e9);
@@ -988,7 +992,7 @@ function fixGaps() {
       const pin = $(".models-pin", s), m = $(".models", s);
       top = m.offsetTop; bottom = pin.clientHeight - (m.offsetTop + m.offsetHeight);
     } else if (s.classList.contains("who-scene")) {
-      const h = $(".who-head p", s), pin = $(".who-pin", s), pn = $(".who-panel", s); top = $(".who-head", s).offsetTop + inkBox(h).top; bottom = pin.clientHeight - (pn.offsetTop + pn.offsetHeight);
+      const h = $(".who-head p", s), pin = $(".who-pin", s), pn = $(".who-grid", s); top = $(".who-head", s).offsetTop + inkBox(h).top; bottom = pin.clientHeight - (pn.offsetTop + pn.offsetHeight);
     } else if (s.classList.contains("hw-intro") || s.classList.contains("say") || s.classList.contains("future") || s.classList.contains("life")) {
       const p = $("p", s); top = p ? inkBox(p).top : 0;
     }
@@ -1096,49 +1100,56 @@ function setupPixelTrail() {
 // пиксельный след на обложке выключен
 // if (document.body.dataset.page !== "model") setupPixelTrail();
 
-/* «Для кого»: карточки стоят на дуге, как на колесе; скролл поворачивает колесо,
-   текущая карточка встаёт ровно по центру, а размытый фон панели меняется под неё */
+/* «Для кого»: слева плашка с номерами, заголовком и текстом, справа фото. Сцена закреплена, скролл листает три пункта.
+   Новое фото выезжает снизу поверх старого, старое чуть уходит вверх; заголовок и текст сменяются через маску строки. */
 function setupWho() {
   const scene = $(".who-scene");
   if (!scene) return;
-  const pin = $(".who-pin", scene), panel = $(".who-panel", scene), cards = $$(".wc", scene), bgs = $$(".who-bg img", scene), bar = $(".who-bar i", scene);
-  const n = cards.length, STEP = 42;                    // градусов между карточками
-  let target = 0, cur = null, raf2 = 0, active = -1;
-  const render = p => {
-    const a = p * (n - 1);
-    // большое колесо: центр далеко под панелью, соседние карточки уходят вниз по бокам и не касаются центральной
-    const W = panel.clientWidth, H = panel.clientHeight, cw = cards[0].offsetWidth;
-    const R = Math.max(H * 1.15, cw * 1.9);
-    cards.forEach((c, i) => {
-      const d = i - a, ang = d * STEP * Math.PI / 180, ad = Math.abs(d);
-      const x = R * Math.sin(ang), y = R * (1 - Math.cos(ang));
-      c.style.transform = `translate(-50%,-50%) translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${(d * STEP).toFixed(2)}deg)`;
-      c.style.opacity = ad > 1.5 ? 0 : 1;
-      c.style.zIndex = 10 - Math.round(ad * 2);
-    });
-    const k = Math.round(a);
-    if (k !== active) { active = k; bgs.forEach((b, i) => b.classList.toggle("on", i === k)); cards.forEach((c, i) => c.classList.toggle("on", i === k)); }
-    if (bar) bar.style.transform = `scaleX(${p.toFixed(3)})`;
+  const pin = $(".who-pin", scene), grid = $(".who-grid", scene), items = $$(".wi", scene), imgs = $$(".who-img img", scene), tabs = $$(".who-tabs button", scene);
+  if (!grid || !items.length) return;
+  const n = items.length, EASE = "cubic-bezier(.7,0,.2,1)";
+  let cur = 0, z = 1;
+  const slide = (el, from, to, o = {}) => { el.getAnimations().forEach(a => a.cancel()); el.style.transform = to; return reduced ? null : el.animate([{ transform: from }, { transform: to }], { duration: 800, easing: EASE, ...o }); };
+  const show = k => {
+    if (k === cur) return;
+    const dir = k > cur ? 1 : -1, a = cur, b = k; cur = k;
+    tabs.forEach((t, i) => t.setAttribute("aria-pressed", String(i === k)));
+    // текст: старый уходит за край маски, новый въезжает с другой стороны
+    const [ha, pa] = [$("h3 span", items[a]), $(".wm p", items[a])], [hb, pb] = [$("h3 span", items[b]), $(".wm p", items[b])];
+    items.forEach((it, i) => it.classList.toggle("on", i === b));
+    slide(ha, "translateY(0)", `translateY(${-dir * 110}%)`, { duration: 550 });
+    slide(pa, "translateY(0)", `translateY(${-dir * 110}%)`, { duration: 550, delay: 60 });
+    slide(hb, `translateY(${dir * 110}%)`, "translateY(0)", { duration: 750, delay: 320, fill: "backwards" });
+    slide(pb, `translateY(${dir * 110}%)`, "translateY(0)", { duration: 750, delay: 400, fill: "backwards" });
+    // фото
+    const ia = imgs[a], ib = imgs[b];
+    imgs.forEach(im => { if (im !== ia && im !== ib) { im.classList.remove("on"); im.getAnimations().forEach(x => x.cancel()); im.style.transform = ""; } });
+    ib.classList.add("on");
+    const done = () => { if (imgs[cur] !== ia) { ia.classList.remove("on"); ia.style.transform = ""; } };
+    if (dir > 0) {
+      ia.style.zIndex = ++z; ib.style.zIndex = ++z;
+      slide(ib, "translateY(100%)", "translateY(0)", { duration: 1000 });
+      const an = slide(ia, "translateY(0)", "translateY(-22%)", { duration: 1000 });
+      an ? (an.onfinish = done) : done();
+    } else {
+      ib.style.zIndex = ++z; ia.style.zIndex = ++z;
+      slide(ib, "translateY(-22%)", "translateY(0)", { duration: 1000 });
+      const an = slide(ia, "translateY(0)", "translateY(100%)", { duration: 1000 });
+      an ? (an.onfinish = done) : done();
+    }
   };
-  const tick = () => {
-    raf2 = 0;
-    if (cur === null || reduced) cur = target;
-    cur += (target - cur) * 0.1;
-    if (Math.abs(target - cur) < 0.0005) cur = target;
-    render(cur);
-    if (cur !== target) raf2 = requestAnimationFrame(tick);
-  };
+  const range = () => Math.max(1, scene.offsetHeight - innerHeight);
+  tabs.forEach((t, i) => t.addEventListener("click", () => {
+    if (!desktop()) return show(i);
+    const y = scene.getBoundingClientRect().top + scrollY + (i + .5) / n * range();
+    window.lenis ? lenis.scrollTo(y) : scrollTo({ top: y, behavior: "smooth" });
+  }));
   const onScroll = () => {
-    if (!desktop()) { render(0); return; }
-    const r = scene.getBoundingClientRect();
-    // карточка держится по центру чуть дольше, между ними — плавный поворот
-    const raw = clamp(-r.top / (scene.offsetHeight - innerHeight)) * (n - 1);
-    const k = Math.floor(raw), f = raw - k, hold = .22;
-    const eased = k + clamp((f - hold) / (1 - 2 * hold));
-    target = Math.min(n - 1, eased) / (n - 1);
-    if (!raf2) raf2 = requestAnimationFrame(tick);
+    if (!desktop()) return;
+    const p = clamp(-scene.getBoundingClientRect().top / range());
+    show(Math.min(n - 1, Math.floor(p * n)));
   };
-  const ro = new ResizeObserver(() => { scene.dataset.bottom = Math.max(0, pin.clientHeight - (panel.offsetTop + panel.offsetHeight)); });
+  const ro = new ResizeObserver(() => { scene.dataset.bottom = Math.max(0, pin.clientHeight - (grid.offsetTop + grid.offsetHeight)); });
   ro.observe(pin);
   addScroll(onScroll);
 }
