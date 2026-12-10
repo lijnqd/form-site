@@ -184,7 +184,7 @@ function setupHud() {
 const frame=hero,cv=$(".hud-canvas",hero),ctx=cv.getContext('2d'),stageEl={textContent:''},cta=$(".hud-cta",hero);
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let W=0,H=0,DPR=1;
-let img,px32,alpha;const BASE=(235<<16)|(242<<8)|246;
+let img,px32,alpha,zb,PX;const BASE=(235<<16)|(242<<8)|246;
 const resize=()=>{DPR=1;W=frame.clientWidth;H=frame.clientHeight;cv.width=W;cv.height=H;img=ctx.createImageData(W,H);px32=new Uint32Array(img.data.buffer);alpha=new Uint16Array(W*H);};
 new ResizeObserver(resize).observe(frame);resize();
 
@@ -225,13 +225,14 @@ function buildModel(M){
     else if(k<.335){const z0=Math.random()<.5?-.6:.06,[zz,y]=edge(z0,z0+.54,-1.12,1.12,.12);p=[-hx-.02,y,zz];kind=4;}   // two service doors on the end wall
     else if(k<.35){const z0=Math.random()<.5?-.6:.06,row=Math.floor(Math.random()*6),yy=[.92,.82,.72,-.72,-.82,-.92][row];p=[-hx-.02,yy,z0+.06+Math.random()*.42];kind=4;}  // 3-slot grilles top and bottom
     else if(k<.37){const [x,y]=edge(BW[0],BW[1],BW[2],BW[3],.2);p=[x,y,-hz-.02];kind=5;}                    // back window
-    else if(M.porch&&k<.44){const [x,y]=edge(-hx+.08,hx-.08,-hy+.08,hy-.08,.5);p=[x,y,hz];kind=1;}             // porch frame rim
-    else if(M.porch&&k<.57){let x,y;do{x=(Math.random()*2-1)*(hx-.3);y=(Math.random()*2-1)*(hy-.3);}while(inOpen(x,y));p=[x,y,zf];} // recessed front wall
-    else if(M.porch&&k<.62){p=[(Math.random()*2-1)*(hx-.3),-hy+.3,zf+Math.random()*(hz-zf)];}              // porch floor
+    else if(k<.43){const w=M.wins[i%M.wins.length];let x,y;do{x=w[0]+Math.random()*(w[1]-w[0]);y=Y0+Math.random()*(Y1-Y0);}while(!inOpen(x,y));p=[x,y,zf];kind=6;}  // tinted glass
+    else if(M.porch&&k<.50){const [x,y]=edge(-hx+.08,hx-.08,-hy+.08,hy-.08,.5);p=[x,y,hz];kind=1;}             // porch frame rim
+    else if(M.porch&&k<.62){let x,y;do{x=(Math.random()*2-1)*(hx-.3);y=(Math.random()*2-1)*(hy-.3);}while(inOpen(x,y));p=[x,y,zf];} // recessed front wall
+    else if(M.porch&&k<.67){p=[(Math.random()*2-1)*(hx-.3),-hy+.3,zf+Math.random()*(hz-zf)];}              // porch floor
     let n=[0,0,1];
     if(kind===3)n=[0,1,0];else if(kind===4)n=[-1,0,0];else if(kind===5)n=[0,0,-1];
-    else if(M.porch&&k>=.57&&k<.62)n=[0,1,0];
-    if(!(k<.37||(M.porch&&k<.62))){const r=shell();p=r.slice(0,3);n=r.slice(3);}
+    else if(M.porch&&k>=.62&&k<.67)n=[0,1,0];
+    if(!(k<.43||(M.porch&&k<.67))){const r=shell();p=r.slice(0,3);n=r.slice(3);}
     out.push({p,n,kind});}
   return out;
 }
@@ -271,14 +272,16 @@ function frameLoop(now){
   const act=morphAt>=0?nxt:cur;chips.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===act)));if(cta&&chips[act])cta.href=`${cta.dataset.base}?m=${chips[act].dataset.m}`;
   const solid=mode==='knot'?0:mode==='asm'?u:1;
   yaw+=dt*.25*(1-solid);const ry=yaw*(1-solid)+solid*(Math.sin(tt*.35)*.65+.35)+dragYaw,cy=Math.cos(ry),sy=Math.sin(ry),cp=Math.cos(pitch),sp=Math.sin(pitch);
-  const scale=Math.min(W*(W<700?.1:.082),H*.125), cx=W*.5, cyy=H*(W<700?.52:.57), cam=16;
+  const scale=Math.min(W*(W<700?.1:.082),H*.125), cx=W*.5, cyy=H*(W<700?.55:.61), cam=16;
   alpha.fill(0);
+  const GS=4,gw=Math.ceil(W/GS),gh=Math.ceil(H/GS);if(!zb||zb.length!==gw*gh)zb=new Float32Array(gw*gh);zb.fill(-1e9);
+  if(!PX||PX.length!==P.length*4)PX=new Float32Array(P.length*4);let pi=0;
   for(const q of P){
     q.t+=q.sp*dt*(1-solid*.9);
     const br=Math.sin(tt*1.3+q.ph)*.02;let x,y,z,hl,nv,nw;
     if(mode==='knot'||mode==='asm'){const k=knot(q.t,q.off),A=q.tg[0];
       const m=mode==='knot'?0:ease(clampv((u-q.delay)/(1-q.delay),0,1));
-      x=k[0]+(A[0]-k[0])*m;y=k[1]+(A[1]-k[1])*m;z=k[2]+(A[2]-k[2])*m;hl=q.kd[0]&&m>.8;nv=q.nm[0];nw=m;}
+      x=k[0]+(A[0]-k[0])*m;y=k[1]+(A[1]-k[1])*m;z=k[2]+(A[2]-k[2])*m;hl=m>.8?q.kd[0]:0;nv=q.nm[0];nw=m;}
     else if(mode==='hold'){const A=q.tg[iA];x=A[0]*(1+br);y=A[1]*(1+br);z=A[2]*(1+br);hl=q.kd[iA];nv=q.nm[iA];nw=1;}
     else{const A=q.tg[iA],B=q.tg[iB],m=ease(clampv((u-q.delay*.5)/(1-q.delay*.5),0,1)),bl=Math.sin(Math.PI*m)*1.4;
       x=A[0]+(B[0]-A[0])*m+q.sw[0]*bl;y=A[1]+(B[1]-A[1])*m+q.sw[1]*bl;z=A[2]+(B[2]-A[2])*m+q.sw[2]*bl;hl=m<.5?q.kd[iA]:q.kd[iB];nv=m<.5?q.nm[iA]:q.nm[iB];nw=Math.abs(m-.5)*2;}
@@ -290,11 +293,17 @@ function frameLoop(now){
     if(d2<4500){const g=(1-d2/4500)*.7;q.vx+=dx/Math.sqrt(d2+1)*g;q.vy+=dy/Math.sqrt(d2+1)*g;}
     q.vx*=.9;q.vy*=.9;q.x+=q.vx;q.y+=q.vy;q.x*=.94;q.y*=.94;
     const px=sx+q.x, py=syy+q.y;
-    let nZ=-nv[0]*sy+nv[2]*cy;nZ=nv[1]*sp+nZ*cp;const fz=clampv((nZ+.35)/.6,0,1),vis=.4+.6*fz*fz*(3-2*fz);const a=((1-nw)+nw*vis)*(hl?1:.82);
-    const sz=q.s*f*(hl?1.15:1);
-    const v=a*190|0,ix=px|0,iy=py|0,n=sz>1.6?2:1;
-    for(let oy=0;oy<n;oy++){const yy=iy+oy;if(yy<0||yy>=H)continue;const row=yy*W;for(let ox=0;ox<n;ox++){const xx=ix+ox;if(xx<0||xx>=W)continue;alpha[row+xx]+=v;}}
+    let nZ=-nv[0]*sy+nv[2]*cy;nZ=nv[1]*sp+nZ*cp;const fz=clampv((nZ+.35)/.6,0,1),vis=.4+.6*fz*fz*(3-2*fz);const a=((1-nw)+nw*vis)*(hl&&hl!==6?1:.82);
+    const sz=q.s*f*(hl===1||hl===2?1.15:1), al=hl===6?a*.28:a;
+    PX[pi]=px;PX[pi+1]=py;PX[pi+2]=Z;PX[pi+3]=al*(sz>1.6?-1:1);pi+=4;
+    const gx=px/GS|0,gy=py/GS|0;if(gx>=0&&gy>=0&&gx<gw&&gy<gh){const c=gy*gw+gx;if(Z>zb[c])zb[c]=Z;}
   }
+  const occ=solid>.6;
+  for(let j=0;j<pi;j+=4){const px=PX[j],py=PX[j+1],Z=PX[j+2];let al=PX[j+3];const big=al<0;if(big)al=-al;
+    const gx=px/GS|0,gy=py/GS|0;if(gx<0||gy<0||gx>=gw||gy>=gh)continue;
+    if(occ&&Z<zb[gy*gw+gx]-.45)continue;
+    const v=al*190|0,ix=px|0,iy=py|0,n=big?2:1;
+    for(let oy=0;oy<n;oy++){const yy=iy+oy;if(yy<0||yy>=H)continue;const row=yy*W;for(let ox=0;ox<n;ox++){const xx=ix+ox;if(xx<0||xx>=W)continue;alpha[row+xx]+=v;}}}
   for(let i=0,L=alpha.length;i<L;i++){const a=alpha[i];px32[i]=a?((a>255?255:a)<<24|BASE)>>>0:0;}
   ctx.putImageData(img,0,0);
   raf=requestAnimationFrame(frameLoop);
