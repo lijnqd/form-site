@@ -269,7 +269,7 @@ const resize=()=>{DPR=1;W=frame.clientWidth;H=frame.clientHeight;cv.width=W;cv.h
 new ResizeObserver(resize).observe(frame);resize();
 
 /* ---------- four models from the sketch (rounded shells, solar roof, door + lock, windows) ---------- */
-const N=Math.round(Math.min(34000,Math.max(16000,innerWidth*22)));
+const N=Math.round(Math.min(64000,Math.max(30000,innerWidth*42)));
 const clampv=(v,a,b)=>Math.max(a,Math.min(b,v));
 const MODELS=[
  {name:'førm 01',L:6.5,porch:false,door:[-2.35,-1.3],wins:[[-.15,2.85]]},

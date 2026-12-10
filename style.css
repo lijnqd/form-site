@@ -1,7 +1,7 @@
 /* førm — сайт
    Сетка: панели от края 12px, срез 45° у панелей, моно — для данных и подписей */
 :root{
-  --dots:radial-gradient(circle,rgba(20,20,20,.17) 1px,transparent 1.4px) 0 0/16px 16px;
+  --dots:radial-gradient(circle,rgba(20,20,20,.17) 1px,transparent 1.4px) 0 0/48px 48px;
   --bg:#ffffff; --ink:#141414; --ink-2:#282626; --gray:#aaa49a; --panel:#f5f4f2; --soft:#f7f7f5; --chip:#e2e2df; --cream:#f3f2f0;
   --f-display:"Inter Tight","Inter",system-ui,sans-serif;
   --f-body:"Inter",system-ui,sans-serif;
