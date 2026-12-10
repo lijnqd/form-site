@@ -104,7 +104,7 @@ img{display:block;max-width:100%}
 .concept-text .label{position:absolute;top:6px;left:0}
 .concept-text p{margin:0;font-family:var(--f-display);font-weight:500;font-size:clamp(26px,2.8vw,40px);letter-spacing:-.01em;line-height:1.2;text-indent:calc((100% - 88px) / 12 * 3 + 24px)}
 .cs-logo{position:absolute;pointer-events:none}
-.cs-logo img{width:100%;height:100%;display:block}
+.cs-logo img{width:100%;height:100%;display:block;-webkit-mask:url(logo-concrete.webp) center/100% 100% no-repeat;mask:url(logo-concrete.webp) center/100% 100% no-repeat}
 .cs-rows{position:absolute;inset:0 calc(-1 * var(--gut));z-index:2}
 .cs-row{position:absolute;left:0;right:0;top:0;background:var(--bg);border-top:1px solid var(--chip);overflow:hidden;will-change:transform;padding:0 var(--gut)}
 .cs-row .cs-logo{top:0;margin-left:var(--gut);will-change:transform}
