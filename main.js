@@ -199,8 +199,17 @@ function setupPreloader() {
     const dt = Math.min(.05, (now - last) / 1000), tt = (now - t0) / 1000; last = now;
     prog = Math.min(loaded ? 1 : .9, prog + dt * (.3 + .22 * Math.random()) * (prog > .7 ? .7 : 1));
     num.textContent = String(Math.round(prog * 100)).padStart(3, "0");
-    if (prog >= 1 && closeAt < 0) { closeAt = tt; window.__startHouse && window.__startHouse(); }
-    const c = closeAt < 0 ? 0 : Math.min(1, (tt - closeAt) / 1.1);
+    if (prog >= 1 && closeAt < 0) {
+      closeAt = tt;
+      // кадр замирает, белые пиксели колец становятся стартовыми точками дома, слой плавно гаснет поверх
+      const pts = [];
+      for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) if (p32[y * pw + x] === INK) pts.push(x * PS + PS / 2, y * PS + PS / 2);
+      window.__startHouse && window.__startHouse(pts);
+      pre.style.transition = "opacity .7s ease"; pre.style.opacity = "0";
+      setTimeout(() => { pre.remove(); document.documentElement.classList.remove("pre-lock"); window.lenis && lenis.start(); dispatchEvent(new Event("resize")); }, 750);
+      return;
+    }
+    const c = 0;
     const hr = hero ? hero.getBoundingClientRect() : { left: 0, top: 0, width: innerWidth, height: innerHeight };
     const ccx = (hr.left + hr.width * .5) / PS, ccy = (hr.top + hr.height * (hr.width < 700 ? .55 : .61)) / PS;
     const R = (.08 + .92 * ease(prog)) * Math.hypot(pw, ph) * .6 * (1 - ease(c));
@@ -316,8 +325,9 @@ const P=TG[0].map((t,i)=>{const a=Math.random()*6.283,rr=Math.pow(Math.random(),
     sw:[Math.random()*2-1,Math.random()*2-1,Math.random()*2-1],
     x:0,y:0,z:0,vx:0,vy:0,ph:Math.random()*6.283,s:.75+Math.random()*.7};});
 /* ---------- timeline: knot → 01, then 01 → 02 → 03 → 04 → 01 … ---------- */
-const INTRO=0,ASM=1.8,MORPH=2;let cur=0,nxt=1,morphAt=-1,tNow=0,asmAt=window.__preOn?-1:0;
-window.__startHouse=()=>{if(asmAt<0)asmAt=tNow;};  // the preloader starts the assembly when it opens
+const INTRO=0,ASM=2.4,MORPH=2;let cur=0,nxt=1,morphAt=-1,tNow=0,asmAt=window.__preOn?-1:0;
+// прелоадер отдаёт экранные координаты своих белых пикселей: точки дома стартуют прямо из колец
+window.__startHouse=pts=>{if(asmAt>=0)return;asmAt=tNow;if(pts&&pts.length){const r=hero.getBoundingClientRect();for(const q of P){const k=(Math.random()*pts.length/2|0)*2;q.ss=[pts[k]-r.left+(Math.random()-.5)*5,pts[k+1]-r.top+(Math.random()-.5)*5];}}};
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 let yaw=.5,pitch=-.32,dragYaw=0,dragging=null,mouse={x:-1e4,y:-1e4};
 frame.addEventListener('pointerdown',e=>{if(e.target.closest('a,button'))return;dragging={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY};frame.classList.add('drag');frame.setPointerCapture(e.pointerId);});
@@ -351,7 +361,7 @@ function frameLoop(now){
   for(const q of P){
     q.t+=q.sp*dt*(1-solid*.9);
     const br=Math.sin(tt*1.3+q.ph)*.02;let x,y,z,hl,nv,nw;
-    if(mode==='knot'||mode==='asm'){const k=q.st,A=q.tg[0];
+    if(mode==='knot'||mode==='asm'){const k=q.ss?q.tg[0]:q.st,A=q.tg[0];
       const m=mode==='knot'?0:ease(clampv((u-q.delay)/(1-q.delay),0,1));
       x=k[0]+(A[0]-k[0])*m;y=k[1]+(A[1]-k[1])*m;z=k[2]+(A[2]-k[2])*m;hl=m>.8?q.kd[0]:0;nv=q.nm[0];nw=m;}
     else if(mode==='hold'){const A=q.tg[iA];x=A[0]*(1+br);y=A[1]*(1+br);z=A[2]*(1+br);hl=q.kd[iA];nv=q.nm[iA];nw=1;}
@@ -364,7 +374,8 @@ function frameLoop(now){
     const dx=sx-mouse.x, dy=syy-mouse.y, d2=dx*dx+dy*dy;
     if(d2<4500){const g=(1-d2/4500)*1.6;q.vx+=dx/Math.sqrt(d2+1)*g;q.vy+=dy/Math.sqrt(d2+1)*g;}
     q.vx*=.72;q.vy*=.72;q.x+=q.vx;q.y+=q.vy;q.x*=.82;q.y*=.82;
-    const px=sx+q.x, py=syy+q.y;
+    let px=sx+q.x, py=syy+q.y;
+    if(mode==='asm'&&q.ss){const m=ease(clampv((u-q.delay)/(1-q.delay),0,1));px=q.ss[0]+(px-q.ss[0])*m;py=q.ss[1]+(py-q.ss[1])*m;}
     let nZ=-nv[0]*sy+nv[2]*cy;nZ=nv[1]*sp+nZ*cp;const fz=clampv((nZ+.35)/.6,0,1),vis=.4+.6*fz*fz*(3-2*fz);const a=((1-nw)+nw*vis)*(hl&&hl!==6?1:.82);
     const sz=q.s*f*(hl===1||hl===2?1.15:1), al=hl===6?a*.28:a;
     PX[pi]=px;PX[pi+1]=py;PX[pi+2]=Z;PX[pi+3]=al*(sz>1.6?-1:1);pi+=4;
@@ -437,6 +448,9 @@ function setupWhy() {
   };
   addScroll(update);
   addEventListener("resize", update);
+  addEventListener("load", update);
+  // картинки и шрифты догружаются и двигают блоки: пересчитываем, иначе фото может зависнуть поверх обложки
+  if (window.ResizeObserver) new ResizeObserver(() => update()).observe(document.body);
 }
 
 /* концепт: полосы с принципами поднимаются снизу вверх через знак førm,
