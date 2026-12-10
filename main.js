@@ -240,12 +240,12 @@ const TG=MODELS.map(buildModel);
 /* ---------- knot (trefoil) the cloud flows along before it becomes the house ---------- */
 const knot=(t,o)=>{const x=Math.sin(t)+2*Math.sin(2*t),y=Math.cos(t)-2*Math.cos(2*t),z=-Math.sin(3*t);return [x*1.25+o[0],y*1.25+o[1],z*1.4+o[2]];};
 const P=TG[0].map((t,i)=>{const a=Math.random()*6.283,rr=Math.pow(Math.random(),.6)*.55;
-  return {t:Math.random()*6.283,sp:.08+Math.random()*.12,off:[Math.cos(a)*rr,Math.sin(a)*rr,(Math.random()-.5)*.5],
+  return {st:[(Math.random()*2-1)*9,(Math.random()*2-1)*5,(Math.random()*2-1)*4],t:Math.random()*6.283,sp:.08+Math.random()*.12,off:[Math.cos(a)*rr,Math.sin(a)*rr,(Math.random()-.5)*.5],
     tg:TG.map(m=>m[i].p),nm:TG.map(m=>m[i].n),kd:TG.map(m=>m[i].kind),red:Math.random()<.3,delay:Math.random()*.35,
     sw:[Math.random()*2-1,Math.random()*2-1,Math.random()*2-1],
     x:0,y:0,z:0,vx:0,vy:0,ph:Math.random()*6.283,s:.75+Math.random()*.7};});
 /* ---------- timeline: knot → 01, then 01 → 02 → 03 → 04 → 01 … ---------- */
-const INTRO=3,ASM=2.4,MORPH=2;let cur=0,nxt=1,morphAt=-1,tNow=0;
+const INTRO=0,ASM=1.8,MORPH=2;let cur=0,nxt=1,morphAt=-1,tNow=0;
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 let yaw=.5,pitch=-.32,dragYaw=0,dragging=null,mouse={x:-1e4,y:-1e4};
 frame.addEventListener('pointerdown',e=>{if(e.target.closest('a,button'))return;dragging={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY};frame.classList.add('drag');frame.setPointerCapture(e.pointerId);});
@@ -279,7 +279,7 @@ function frameLoop(now){
   for(const q of P){
     q.t+=q.sp*dt*(1-solid*.9);
     const br=Math.sin(tt*1.3+q.ph)*.02;let x,y,z,hl,nv,nw;
-    if(mode==='knot'||mode==='asm'){const k=knot(q.t,q.off),A=q.tg[0];
+    if(mode==='knot'||mode==='asm'){const k=q.st,A=q.tg[0];
       const m=mode==='knot'?0:ease(clampv((u-q.delay)/(1-q.delay),0,1));
       x=k[0]+(A[0]-k[0])*m;y=k[1]+(A[1]-k[1])*m;z=k[2]+(A[2]-k[2])*m;hl=m>.8?q.kd[0]:0;nv=q.nm[0];nw=m;}
     else if(mode==='hold'){const A=q.tg[iA];x=A[0]*(1+br);y=A[1]*(1+br);z=A[2]*(1+br);hl=q.kd[iA];nv=q.nm[iA];nw=1;}
@@ -290,8 +290,8 @@ function frameLoop(now){
     const f=cam/(cam-Z), sx=cx+X*f*scale, syy=cyy-Y*f*scale;
     // cursor push
     const dx=sx-mouse.x, dy=syy-mouse.y, d2=dx*dx+dy*dy;
-    if(d2<4500){const g=(1-d2/4500)*.7;q.vx+=dx/Math.sqrt(d2+1)*g;q.vy+=dy/Math.sqrt(d2+1)*g;}
-    q.vx*=.9;q.vy*=.9;q.x+=q.vx;q.y+=q.vy;q.x*=.94;q.y*=.94;
+    if(d2<4500){const g=(1-d2/4500)*1.6;q.vx+=dx/Math.sqrt(d2+1)*g;q.vy+=dy/Math.sqrt(d2+1)*g;}
+    q.vx*=.72;q.vy*=.72;q.x+=q.vx;q.y+=q.vy;q.x*=.82;q.y*=.82;
     const px=sx+q.x, py=syy+q.y;
     let nZ=-nv[0]*sy+nv[2]*cy;nZ=nv[1]*sp+nZ*cp;const fz=clampv((nZ+.35)/.6,0,1),vis=.4+.6*fz*fz*(3-2*fz);const a=((1-nw)+nw*vis)*(hl&&hl!==6?1:.82);
     const sz=q.s*f*(hl===1||hl===2?1.15:1), al=hl===6?a*.28:a;
