@@ -266,7 +266,7 @@ function setupHud() {
 const frame=hero,cv=$(".hud-canvas",hero),ctx=cv.getContext('2d'),stageEl={textContent:''},cta=$(".hud-cta",hero);
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let W=0,H=0,DPR=1;
-let img,px32,alpha,zb,PX;const BASE=(235<<16)|(242<<8)|246;
+let img,px32,alpha,zb,PX,zb2=null;const BASE=(235<<16)|(242<<8)|246;
 const resize=()=>{DPR=1;W=frame.clientWidth;H=frame.clientHeight;cv.width=W;cv.height=H;img=ctx.createImageData(W,H);px32=new Uint32Array(img.data.buffer);alpha=new Uint16Array(W*H);};
 new ResizeObserver(resize).observe(frame);resize();
 
@@ -352,7 +352,7 @@ function frameLoop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;const tt=(now-t0)/1000;tNow=tt;
   if(asmAt<0){raf=requestAnimationFrame(frameLoop);return;}  // пока идёт прелоадер, дом под ним не рисуем
   // слабая машина: если после сборки кадр стабильно дольше 24 мс, прореживаем точки (равномерно, чтобы не пропадали детали)
-  if(asmAt>=0&&tt>asmAt+ASM+.5&&thin<2){fa=fa*.9+(now-lastRaw)*.1;if(++fc>90){if(fa>24){P=P.filter((_,i)=>i%4!==3);thin++;}fc=0;fa=16;}}lastRaw=now;
+  if(asmAt>=0&&tt>asmAt+ASM+.5&&thin<1){fa=fa*.9+(now-lastRaw)*.1;if(++fc>90){if(fa>32){P=P.filter((_,i)=>i%4!==3);thin++;}fc=0;fa=16;}}lastRaw=now;
   // phase: intro, then hold the current model until a click starts the morph
   let mode,iA=cur,iB=nxt,u=0,label;
   if(RM){mode='hold';label=MODELS[cur].name;}
@@ -394,10 +394,14 @@ function frameLoop(now){
     const gx=px/GS|0,gy=py/GS|0;if(gx>=0&&gy>=0&&gx<gw&&gy<gh){const c=gy*gw+gx;if(Z>zb[c])zb[c]=Z;}
   }
   const occ=solid>.6;
+  // глубину расширяем на соседние ячейки: передняя стена закрывает всё, что за ней, даже в просветах между точками
+  if(occ){if(!zb2||zb2.length!==zb.length)zb2=new Float32Array(zb.length);for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){let mx=-1e9;for(let yy=y-1;yy<=y+1;yy++){if(yy<0||yy>=gh)continue;const r=yy*gw;for(let xx=x-1;xx<=x+1;xx++){if(xx<0||xx>=gw)continue;const z=zb[r+xx];if(z>mx)mx=z;}}zb2[y*gw+x]=mx;}}
+  const ZB=occ?zb2:zb;
   for(let j=0;j<pi;j+=4){const px=PX[j],py=PX[j+1],Z=PX[j+2];let al=PX[j+3];const big=al<0;if(big)al=-al;
     const gx=px/GS|0,gy=py/GS|0;if(gx<0||gy<0||gx>=gw||gy>=gh)continue;
-    if(occ&&Z<zb[gy*gw+gx]-.45)continue;
-    const v=al*190|0,ix=px|0,iy=py|0,n=big?2:1;
+    if(occ&&Z<ZB[gy*gw+gx]-.35)continue;
+    // каждая точка — квадрат 2×2 (крупные 3×3): поверхность получается сплошнее
+    const v=al*120|0,ix=px|0,iy=py|0,n=big?3:2;
     for(let oy=0;oy<n;oy++){const yy=iy+oy;if(yy<0||yy>=H)continue;const row=yy*W;for(let ox=0;ox<n;ox++){const xx=ix+ox;if(xx<0||xx>=W)continue;alpha[row+xx]+=v;}}}
   for(let i=0,L=alpha.length;i<L;i++){const a=alpha[i];px32[i]=a?((a>255?255:a)<<24|BASE)>>>0:0;}
   ctx.putImageData(img,0,0);
@@ -1128,10 +1132,10 @@ function setupWho() {
     // текст: старый уходит за край маски, новый въезжает с другой стороны
     const [ha, pa] = [$("h3 span", items[a]), $(".wm p", items[a])], [hb, pb] = [$("h3 span", items[b]), $(".wm p", items[b])];
     items.forEach((it, i) => it.classList.toggle("on", i === b));
-    slide(ha, "translateY(0)", `translateY(${-dir * 110}%)`, { duration: 550 });
-    slide(pa, "translateY(0)", `translateY(${-dir * 110}%)`, { duration: 550, delay: 60 });
-    slide(hb, `translateY(${dir * 110}%)`, "translateY(0)", { duration: 750, delay: 320, fill: "backwards" });
-    slide(pb, `translateY(${dir * 110}%)`, "translateY(0)", { duration: 750, delay: 400, fill: "backwards" });
+    slide(ha, "translateY(0)", `translateY(${-dir * 110}%)`, { duration: 300 });
+    slide(pa, "translateY(0)", `translateY(${-dir * 110}%)`, { duration: 300 });
+    slide(hb, `translateY(${dir * 110}%)`, "translateY(0)", { duration: 450, delay: 80, fill: "backwards" });
+    slide(pb, `translateY(${dir * 110}%)`, "translateY(0)", { duration: 450, delay: 120, fill: "backwards" });
   };
   const range = () => Math.max(1, scene.offsetHeight - innerHeight);
   tabs.forEach((t, i) => t.addEventListener("click", () => {
@@ -1149,8 +1153,7 @@ function setupWho() {
   const onScroll = () => {
     if (!desktop()) return;
     const raw = clamp(-scene.getBoundingClientRect().top / range()) * (n - 1);
-    const k = Math.min(n - 2, Math.floor(raw)), f = raw - k, hold = .15;
-    const v = k + clamp((f - hold) / (1 - 2 * hold));
+    const v = raw;  // без пауз: фото идёт ровно за скроллом
     place(v);
     show(Math.round(v));
   };

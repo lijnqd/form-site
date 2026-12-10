@@ -435,7 +435,7 @@ html.lenis,html.lenis body{height:auto}
 /* ===== обложка: режим осмотра (тёмный экран, дом на орбите, поворот мышкой) ===== */
 .top{padding:12px max(var(--gut), env(safe-area-inset-right, 0px)) 0 max(var(--gut), env(safe-area-inset-left, 0px))}
 .top .lang a.on{background:var(--ink);color:var(--cream)}
-.hero.hud{background:#0B0C0D;height:min(885px,calc(100svh - 76px));cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.hero.hud{background:#0B0C0D radial-gradient(circle,rgba(243,242,240,.16) 1px,transparent 1.4px) 0 0/48px 48px;height:min(885px,calc(100svh - 76px));cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .hero.hud.drag{cursor:grabbing}
 .hero.hud::after{display:none}
 .hud-glow{position:absolute;left:50%;top:54%;width:56%;height:46%;transform:translate(-50%,-50%);border-radius:50%;background:rgba(170,164,154,.16);filter:blur(140px);pointer-events:none}
