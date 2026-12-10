@@ -267,7 +267,8 @@ const frame=hero,cv=$(".hud-canvas",hero),ctx=cv.getContext('2d'),stageEl={textC
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let W=0,H=0,DPR=1;
 let img,px32,alpha,zb,PX,zb2=null;const BASE=(235<<16)|(242<<8)|246;
-const resize=()=>{DPR=1;W=frame.clientWidth;H=frame.clientHeight;cv.width=W;cv.height=H;img=ctx.createImageData(W,H);px32=new Uint32Array(img.data.buffer);alpha=new Uint16Array(W*H);};
+// рисуем в реальных пикселях экрана (на ретине ×2), иначе точки мыльные; на очень больших экранах ×1.5, чтобы не тормозило
+const resize=()=>{const cw=frame.clientWidth,ch=frame.clientHeight,d=Math.min(2,window.devicePixelRatio||1);DPR=cw*ch*d*d>3.2e6?Math.min(d,1.5):d;W=Math.round(cw*DPR);H=Math.round(ch*DPR);cv.width=W;cv.height=H;img=ctx.createImageData(W,H);px32=new Uint32Array(img.data.buffer);alpha=new Uint16Array(W*H);};
 new ResizeObserver(resize).observe(frame);resize();
 
 /* ---------- four models from the sketch (rounded shells, solar roof, door + lock, windows) ---------- */
@@ -333,12 +334,12 @@ const idle=window.requestIdleCallback||(f=>setTimeout(f,200));
 const later=j=>{if(j>=MODELS.length)return;idle(()=>{ensure(j);later(j+1);},{timeout:3000});};
 const INTRO=0,ASM=1.3,MORPH=2;let cur=0,nxt=1,morphAt=-1,tNow=0,asmAt=window.__preOn?-1:0;if(asmAt===0)setTimeout(()=>later(1),(ASM+.3)*1000);
 // прелоадер отдаёт экранные координаты своих белых пикселей: точки дома стартуют прямо из колец
-window.__startHouse=pts=>{if(asmAt>=0)return;asmAt=tNow;setTimeout(()=>later(1),(ASM+.3)*1000);if(pts&&pts.length){const r=hero.getBoundingClientRect();for(const q of P){const k=(Math.random()*pts.length/2|0)*2;q.ss=[pts[k]-r.left+(Math.random()-.5)*5,pts[k+1]-r.top+(Math.random()-.5)*5];}}};
+window.__startHouse=pts=>{if(asmAt>=0)return;asmAt=tNow;setTimeout(()=>later(1),(ASM+.3)*1000);if(pts&&pts.length){const r=hero.getBoundingClientRect();for(const q of P){const k=(Math.random()*pts.length/2|0)*2;q.ss=[(pts[k]-r.left+(Math.random()-.5)*5)*DPR,(pts[k+1]-r.top+(Math.random()-.5)*5)*DPR];}}};
 if(window.__housePts)window.__startHouse(window.__housePts);
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 let yaw=.5,pitch=-.06,dragYaw=0,dragging=null,mouse={x:-1e4,y:-1e4};
 frame.addEventListener('pointerdown',e=>{if(e.target.closest('a,button'))return;dragging={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY};frame.classList.add('drag');frame.setPointerCapture(e.pointerId);});
-frame.addEventListener('pointermove',e=>{const r=frame.getBoundingClientRect();mouse.x=e.clientX-r.left;mouse.y=e.clientY-r.top;
+frame.addEventListener('pointermove',e=>{const r=frame.getBoundingClientRect();mouse.x=(e.clientX-r.left)*DPR;mouse.y=(e.clientY-r.top)*DPR;
   if(dragging){dragYaw+=(e.clientX-dragging.x)*.008;pitch=clampv(pitch+(e.clientY-dragging.y)*.004,-.9,.4);dragging.x=e.clientX;dragging.y=e.clientY;}});
 frame.addEventListener('pointerleave',()=>{mouse.x=mouse.y=-1e4;});
 const chips=[...hero.querySelectorAll('.hud-models button')];
@@ -366,9 +367,9 @@ function frameLoop(now){
   yaw+=dt*.25*(1-solid);// дом собирается анфас, прямо в камеру; лёгкое покачивание начинается только после сборки
   const ts=asmAt<0?0:Math.max(0,tt-asmAt-ASM),sway=Math.sin(ts*.3)*.5*Math.min(1,ts/4);
   const ry=sway+dragYaw,cy=Math.cos(ry),sy=Math.sin(ry),cp=Math.cos(pitch),sp=Math.sin(pitch);
-  const scale=Math.min(W*(W<700?.1:.082),H*.125), cx=W*.5, cyy=H*(W<700?.55:.61), cam=16;
+  const nw_=W/DPR<700,scale=Math.min(W*(nw_?.1:.082),H*.125), cx=W*.5, cyy=H*(nw_?.55:.61), cam=16;
   alpha.fill(0);
-  const GS=4,gw=Math.ceil(W/GS),gh=Math.ceil(H/GS);if(!zb||zb.length!==gw*gh)zb=new Float32Array(gw*gh);zb.fill(-1e9);
+  const GS=Math.round(4*DPR),gw=Math.ceil(W/GS),gh=Math.ceil(H/GS);if(!zb||zb.length!==gw*gh)zb=new Float32Array(gw*gh);zb.fill(-1e9);
   if(!PX||PX.length!==P.length*4)PX=new Float32Array(P.length*4);let pi=0;
   for(const q of P){
     q.t+=q.sp*dt*(1-solid*.9);
@@ -384,12 +385,12 @@ function frameLoop(now){
     const f=cam/(cam-Z), sx=cx+X*f*scale, syy=cyy-Y*f*scale;
     // cursor push
     const dx=sx-mouse.x, dy=syy-mouse.y, d2=dx*dx+dy*dy;
-    if(d2<4500){const g=(1-d2/4500)*1.6;q.vx+=dx/Math.sqrt(d2+1)*g;q.vy+=dy/Math.sqrt(d2+1)*g;}
+    const R2=4500*DPR*DPR;if(d2<R2){const g=(1-d2/R2)*1.6*DPR;q.vx+=dx/Math.sqrt(d2+1)*g;q.vy+=dy/Math.sqrt(d2+1)*g;}
     q.vx*=.72;q.vy*=.72;q.x+=q.vx;q.y+=q.vy;q.x*=.82;q.y*=.82;
     let px=sx+q.x, py=syy+q.y;
     if(mode==='asm'&&q.ss){const m=ease(clampv((u-q.delay)/(1-q.delay),0,1));px=q.ss[0]+(px-q.ss[0])*m;py=q.ss[1]+(py-q.ss[1])*m;}
-    let nZ=-nv[0]*sy+nv[2]*cy;nZ=nv[1]*sp+nZ*cp;const fz=clampv((nZ+.35)/.6,0,1),vis=.4+.6*fz*fz*(3-2*fz);const a=((1-nw)+nw*vis)*(hl&&hl!==6?1:.82);
-    const sz=q.s*f*(hl===1||hl===2?1.15:1), al=hl===6?a*.28:a;
+    let nZ=-nv[0]*sy+nv[2]*cy;nZ=nv[1]*sp+nZ*cp;const fz=clampv((nZ+.35)/.6,0,1),vis=.4+.6*fz*fz*(3-2*fz);const a=((1-nw)+nw*vis)*(hl===1||hl===2?.3:hl&&hl!==6?1:.82);  // обводка окон и двери — приглушённая
+    const sz=q.s*f, al=hl===6?a*.28:a;
     PX[pi]=px;PX[pi+1]=py;PX[pi+2]=Z;PX[pi+3]=al*(sz>1.6?-1:1);pi+=4;
     const gx=px/GS|0,gy=py/GS|0;if(gx>=0&&gy>=0&&gx<gw&&gy<gh){const c=gy*gw+gx;if(Z>zb[c])zb[c]=Z;}
   }
@@ -401,7 +402,7 @@ function frameLoop(now){
     const gx=px/GS|0,gy=py/GS|0;if(gx<0||gy<0||gx>=gw||gy>=gh)continue;
     if(occ&&Z<ZB[gy*gw+gx]-.35)continue;
     // каждая точка — квадрат 2×2 (крупные 3×3): поверхность получается сплошнее
-    const v=al*120|0,ix=px|0,iy=py|0,n=big?3:2;
+    const v=al*(DPR>1?105:120)|0,ix=px|0,iy=py|0,n=(DPR>1?3:2)+(big?1:0);
     for(let oy=0;oy<n;oy++){const yy=iy+oy;if(yy<0||yy>=H)continue;const row=yy*W;for(let ox=0;ox<n;ox++){const xx=ix+ox;if(xx<0||xx>=W)continue;alpha[row+xx]+=v;}}}
   for(let i=0,L=alpha.length;i<L;i++){const a=alpha[i];px32[i]=a?((a>255?255:a)<<24|BASE)>>>0:0;}
   ctx.putImageData(img,0,0);
