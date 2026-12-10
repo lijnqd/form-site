@@ -175,62 +175,133 @@ function setupStack() {
   addScroll(() => { measure(); if (!raf2) raf2 = requestAnimationFrame(tick); });
 }
 
-/* обложка: режим осмотра. Дом стоит на пунктирной орбите, его можно повернуть мышкой или ползунком,
-   в покое он чуть покачивается сам. Модели 01–04 меняют ссылку «Смотреть больше». */
+/* обложка: тысячи светящихся точек сначала текут по петле, потом собираются в дом.
+   Клик по дому или кнопки 01–04 переключают модель, частицы перетекают в новую форму.
+   Дом можно повернуть мышкой; рисуем в пиксельный буфер, чтобы десятки тысяч точек шли плавно. */
 function setupHud() {
-  const hero = $(".hero.hud"); if (!hero) return;
-  const svg = $(".hud-orbit", hero), house = $(".hud-house", hero), sl = $(".hud-slider", hero), knob = $("i", sl), deg = $("#hud-deg"), cta = $(".hud-cta", hero);
-  const NS = "http://www.w3.org/2000/svg";
-  const el = (tag, at, p = svg) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); p.appendChild(e); return e; };
-  for (let x = 0; x <= 10; x++) { const s = document.createElement("s"); s.style.left = x * 10 + "%"; if (x === 5) s.className = "c"; sl.appendChild(s); }
-  let W = 0, H = 0, cx = 0, cy = 0, A = 0, B = 0, dots = [], labels = [], outer, inner;
-  const build = () => {
-    W = hero.clientWidth; H = hero.clientHeight; svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = "";
-    const m = W < 821;
-    cx = W / 2; cy = H * (m ? .7 : .67); A = W * (m ? .46 : .367); B = H * (m ? .07 : .136);
-    outer = el("ellipse", { cx, cy, rx: A, ry: B, fill: "none", stroke: "#F3F2F0", "stroke-opacity": .28, "stroke-dasharray": "4 6" });
-    inner = el("ellipse", { cx, cy, rx: A * .73, ry: B * .74, fill: "none", stroke: "#F3F2F0", "stroke-opacity": .1 });
-    dots = []; for (let d = 0; d < 360; d += 15) dots.push({ d, e: el("circle", { r: d % 90 ? 1.5 : 3, fill: "#F3F2F0" }) });
-    labels = m ? [] : [[0, "0°"], [90, "90°"], [180, "180°"], [270, "270°"]].map(([d, s]) => { const e = el("text", { fill: "#F3F2F0", "fill-opacity": .6, "font-size": 12, "font-family": "JetBrains Mono, monospace", "text-anchor": "middle" }); e.textContent = s; return { d, e }; });
-  };
-  let ang = 0, target = 0, drag = null, idle = -1e9, raf = 0, on = true;
-  const setT = v => { target = clamp(v, -180, 180); idle = performance.now(); };
-  const frame = now => {
-    raf = 0;
-    if (!drag && now - idle > 2500 && !reduced) target = Math.sin(now / 2600) * 22;
-    ang += (target - ang) * .08;
-    const vis = clamp(ang / 40, -1, 1) * 34;
-    house.style.transform = `rotateY(${vis.toFixed(2)}deg)`;
-    house.style.filter = `brightness(${(1 - Math.abs(vis) / 160).toFixed(3)})`;
-    dots.forEach(o => { const r = (o.d + ang) * Math.PI / 180; o.e.setAttribute("cx", (cx + A * Math.sin(r)).toFixed(1)); o.e.setAttribute("cy", (cy + B * Math.cos(r)).toFixed(1)); o.e.setAttribute("fill-opacity", (.25 + .65 * (Math.cos(r) + 1) / 2).toFixed(2)); });
-    labels.forEach(o => { const r = (o.d + ang) * Math.PI / 180, s = Math.sin(r), c = Math.cos(r); o.e.setAttribute("x", (cx + (A + 36) * s).toFixed(1)); o.e.setAttribute("y", (cy + (B + 24) * c + 4).toFixed(1)); o.e.setAttribute("fill-opacity", c < -.2 ? 0 : .6); });
-    knob.style.left = (50 + ang / 180 * 50).toFixed(2) + "%";
-    sl.setAttribute("aria-valuenow", Math.round(ang));
-    if (drag || Math.abs(target - ang) > .05 || now - idle > 2500) deg.textContent = Math.round(((ang % 360) + 360) % 360) + "°";
-    if (on) raf = requestAnimationFrame(frame);
-  };
-  const go = () => { if (!raf) raf = requestAnimationFrame(frame); };
-  new IntersectionObserver(es => { on = es[0].isIntersecting; if (on) go(); }).observe(hero);
-  build(); addEventListener("resize", build);
-  const skip = t => t.closest("a,button");
-  hero.addEventListener("pointerdown", e => {
-    if (skip(e.target)) return;
-    drag = { x: e.clientX, onSlider: !!e.target.closest(".hud-slider") }; hero.classList.add("drag"); hero.setPointerCapture(e.pointerId);
-    if (drag.onSlider) { const r = sl.getBoundingClientRect(); setT(((e.clientX - r.left) / r.width - .5) * 360); }
-  });
-  hero.addEventListener("pointermove", e => {
-    if (!drag) return;
-    if (drag.onSlider) { const r = sl.getBoundingClientRect(); setT(((e.clientX - r.left) / r.width - .5) * 360); }
-    else setT(target + (e.clientX - drag.x) * .45);
-    drag.x = e.clientX;
-  });
-  const up = () => { drag = null; hero.classList.remove("drag"); };
-  hero.addEventListener("pointerup", up); hero.addEventListener("pointercancel", up);
-  sl.addEventListener("keydown", e => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); setT(target + (e.key === "ArrowLeft" ? -15 : 15)); } });
-  $$(".hud-models button", hero).forEach(b => b.addEventListener("click", () => {
-    $$(".hud-models button", hero).forEach(x => x.setAttribute("aria-pressed", String(x === b)));
-    cta.href = `${cta.dataset.base}?m=${b.dataset.m}`;
-  }));
+  const hero = $(".hero.hud"); if (!hero || !$(".hud-canvas", hero)) return;
+
+const frame=hero,cv=$(".hud-canvas",hero),ctx=cv.getContext('2d'),stageEl={textContent:''},cta=$(".hud-cta",hero);
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let W=0,H=0,DPR=1;
+let img,px32,alpha;const BASE=(235<<16)|(242<<8)|246;
+const resize=()=>{DPR=1;W=frame.clientWidth;H=frame.clientHeight;cv.width=W;cv.height=H;img=ctx.createImageData(W,H);px32=new Uint32Array(img.data.buffer);alpha=new Uint16Array(W*H);};
+new ResizeObserver(resize).observe(frame);resize();
+
+/* ---------- four models from the sketch (rounded shells, solar roof, door + lock, windows) ---------- */
+const N=Math.round(Math.min(34000,Math.max(16000,innerWidth*22)));
+const clampv=(v,a,b)=>Math.max(a,Math.min(b,v));
+const MODELS=[
+ {name:'førm 01',L:6.5,porch:false,door:[-2.35,-1.3],wins:[[-.15,2.85]]},
+ {name:'førm 02',L:6.5,porch:true, door:[-2.25,-1.3],wins:[[-.55,2.55]]},
+ {name:'førm 03',L:10, porch:false,door:[-.5,.5],   wins:[[-4.1,-1.4],[1.4,4.1]]},
+ {name:'førm 04',L:10, porch:true, door:[-.5,.5],   wins:[[-4.1,-1.4],[1.4,4.1]]},
+];
+function buildModel(M){
+  const hx=M.L/2,hy=1.5,hz=1.75,R=.55,zf=M.porch?hz-1:hz, Y0=-1.05,Y1=1.05;
+  const rounded=(x,y,z)=>{const qx=clampv(x,-hx+R,hx-R),qy=clampv(y,-hy+R,hy-R),qz=clampv(z,-hz+R,hz-R);
+    let nx=x-qx,ny=y-qy,nz=z-qz;const l=Math.hypot(nx,ny,nz)||1;return [qx+nx/l*R,qy+ny/l*R,qz+nz/l*R,nx/l,ny/l,nz/l];};
+  const faces=[[4*hx*hy,'z+'],[4*hx*hy,'z-'],[4*hx*hz,'y+'],[4*hx*hz,'y-'],[4*hz*hy,'x+'],[4*hz*hy,'x-']];
+  const tot=faces.reduce((s,f)=>s+f[0],0);
+  const BW=[-hx+.75,-hx+1.35,-1.1,1.0];  // tall narrow back window near the service end
+  const shell=()=>{for(;;){let r=Math.random()*tot,f;for(f of faces){if((r-=f[0])<=0)break;}
+    const u=Math.random()*2-1,v=Math.random()*2-1;let p;
+    switch(f[1]){case 'z+':p=[u*hx,v*hy,hz];break;case 'z-':p=[u*hx,v*hy,-hz];break;case 'y+':p=[u*hx,hy,v*hz];break;case 'y-':p=[u*hx,-hy,v*hz];break;case 'x+':p=[hx,v*hy,u*hz];break;default:p=[-hx,v*hy,u*hz];}
+    if(f[1]==='z+'&&(M.porch||inOpen(p[0],p[1])))continue;
+    if(f[1]==='z-'&&p[0]>BW[0]&&p[0]<BW[1]&&p[1]>BW[2]&&p[1]<BW[3])continue; return rounded(...p);}};
+  const inOpen=(x,y)=>M.wins.some(w=>{if(!(x>w[0]&&x<w[1]&&y>Y0&&y<Y1))return false;const r=.28,cx=clampv(x,w[0]+r,w[1]-r),cy=clampv(y,Y0+r,Y1-r);return Math.hypot(x-cx,y-cy)<r;});
+  const edge=(x0,x1,y0,y1,r=.28)=>{const w=x1-x0-2*r,h=y1-y0-2*r,arc=Math.PI*r/2,tot=2*w+2*h+4*arc;let p=Math.random()*tot;
+    const seg=[[w,t=>[x0+r+t,y0]],[arc,t=>{const a=-Math.PI/2+t/r;return [x1-r+Math.cos(a)*r,y0+r+Math.sin(a)*r]}],[h,t=>[x1,y0+r+t]],[arc,t=>{const a=t/r;return [x1-r+Math.cos(a)*r,y1-r+Math.sin(a)*r]}],
+      [w,t=>[x1-r-t,y1]],[arc,t=>{const a=Math.PI/2+t/r;return [x0+r+Math.cos(a)*r,y1-r+Math.sin(a)*r]}],[h,t=>[x0,y1-r-t]],[arc,t=>{const a=Math.PI+t/r;return [x0+r+Math.cos(a)*r,y0+r+Math.sin(a)*r]}]];
+    for(const [l,f] of seg){if(p<=l)return f(p);p-=l;}return [x0+r,y0];};
+  const out=[];
+  const dc=(M.door[0]+M.door[1])/2;
+  for(let i=0;i<N;i++){const k=Math.random();let p,kind=0;
+    if(k<.13){const w=M.wins[i%M.wins.length],[x,y]=edge(w[0],w[1],Y0,Y1);p=[x,y,zf+.02];kind=1;}
+    else if(k<.19){const [x,y]=edge(M.door[0],M.door[1],-1.25,1.05,.22);p=[x,y,zf+.02];kind=1;}
+    else if(k<.21){const a=Math.random()*6.283;p=[dc+Math.cos(a)*.2,-.1+Math.sin(a)*.2,zf+.03];kind=2;}
+    else if(k<.30){const cols=Math.round(M.L/.5);if(Math.random()<.5)p=[-hx+.45+Math.floor(Math.random()*cols)*((2*hx-.9)/(cols-1)),hy+.03,(Math.random()*2-1)*(hz-.3)];
+      else p=[(Math.random()*2-1)*(hx-.45),hy+.03,-1.35+Math.floor(Math.random()*7)*.45];kind=3;}
+    else if(k<.335){const z0=Math.random()<.5?-.6:.06,[zz,y]=edge(z0,z0+.54,-1.12,1.12,.12);p=[-hx-.02,y,zz];kind=4;}   // two service doors on the end wall
+    else if(k<.35){const z0=Math.random()<.5?-.6:.06,row=Math.floor(Math.random()*6),yy=[.92,.82,.72,-.72,-.82,-.92][row];p=[-hx-.02,yy,z0+.06+Math.random()*.42];kind=4;}  // 3-slot grilles top and bottom
+    else if(k<.37){const [x,y]=edge(BW[0],BW[1],BW[2],BW[3],.2);p=[x,y,-hz-.02];kind=5;}                    // back window
+    else if(M.porch&&k<.44){const [x,y]=edge(-hx+.08,hx-.08,-hy+.08,hy-.08,.5);p=[x,y,hz];kind=1;}             // porch frame rim
+    else if(M.porch&&k<.57){let x,y;do{x=(Math.random()*2-1)*(hx-.3);y=(Math.random()*2-1)*(hy-.3);}while(inOpen(x,y));p=[x,y,zf];} // recessed front wall
+    else if(M.porch&&k<.62){p=[(Math.random()*2-1)*(hx-.3),-hy+.3,zf+Math.random()*(hz-zf)];}              // porch floor
+    let n=[0,0,1];
+    if(kind===3)n=[0,1,0];else if(kind===4)n=[-1,0,0];else if(kind===5)n=[0,0,-1];
+    else if(M.porch&&k>=.57&&k<.62)n=[0,1,0];
+    if(!(k<.37||(M.porch&&k<.62))){const r=shell();p=r.slice(0,3);n=r.slice(3);}
+    out.push({p,n,kind});}
+  return out;
+}
+const TG=MODELS.map(buildModel);
+/* ---------- knot (trefoil) the cloud flows along before it becomes the house ---------- */
+const knot=(t,o)=>{const x=Math.sin(t)+2*Math.sin(2*t),y=Math.cos(t)-2*Math.cos(2*t),z=-Math.sin(3*t);return [x*1.25+o[0],y*1.25+o[1],z*1.4+o[2]];};
+const P=TG[0].map((t,i)=>{const a=Math.random()*6.283,rr=Math.pow(Math.random(),.6)*.55;
+  return {t:Math.random()*6.283,sp:.08+Math.random()*.12,off:[Math.cos(a)*rr,Math.sin(a)*rr,(Math.random()-.5)*.5],
+    tg:TG.map(m=>m[i].p),nm:TG.map(m=>m[i].n),kd:TG.map(m=>m[i].kind),red:Math.random()<.3,delay:Math.random()*.35,
+    sw:[Math.random()*2-1,Math.random()*2-1,Math.random()*2-1],
+    x:0,y:0,z:0,vx:0,vy:0,ph:Math.random()*6.283,s:.75+Math.random()*.7};});
+/* ---------- timeline: knot → 01, then 01 → 02 → 03 → 04 → 01 … ---------- */
+const INTRO=3,ASM=2.4,MORPH=2;let cur=0,nxt=1,morphAt=-1,tNow=0;
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+let yaw=.5,pitch=-.32,dragYaw=0,dragging=null,mouse={x:-1e4,y:-1e4};
+frame.addEventListener('pointerdown',e=>{if(e.target.closest('a,button'))return;dragging={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY};frame.classList.add('drag');frame.setPointerCapture(e.pointerId);});
+frame.addEventListener('pointermove',e=>{const r=frame.getBoundingClientRect();mouse.x=e.clientX-r.left;mouse.y=e.clientY-r.top;
+  if(dragging){dragYaw+=(e.clientX-dragging.x)*.008;pitch=clampv(pitch+(e.clientY-dragging.y)*.004,-.9,.4);dragging.x=e.clientX;dragging.y=e.clientY;}});
+frame.addEventListener('pointerleave',()=>{mouse.x=mouse.y=-1e4;});
+const chips=[...hero.querySelectorAll('.hud-models button')];
+const goTo=i=>{if(morphAt>=0||tNow<INTRO+ASM||i===cur)return;nxt=i;morphAt=tNow;};
+chips.forEach((b,i)=>b.addEventListener('click',()=>goTo(i)));
+const up=e=>{if(dragging&&e.type==='pointerup'&&Math.hypot(e.clientX-dragging.sx,e.clientY-dragging.sy)<6&&morphAt<0&&tNow>INTRO+ASM){goTo((cur+1)%MODELS.length);}dragging=null;frame.classList.remove('drag');};frame.addEventListener('pointerup',up);frame.addEventListener('pointercancel',up);
+
+const t0=performance.now();let last=t0;
+function frameLoop(now){
+  if(!onScreen){raf=0;return;}
+  const dt=Math.min(.05,(now-last)/1000);last=now;const tt=(now-t0)/1000;tNow=tt;
+  // phase: intro, then hold the current model until a click starts the morph
+  let mode,iA=cur,iB=nxt,u=0,label;
+  if(RM){mode='hold';label=MODELS[cur].name;}
+  else if(tt<INTRO){mode='knot';label='поток';}
+  else if(tt<INTRO+ASM){mode='asm';u=(tt-INTRO)/ASM;label='сборка';}
+  else if(morphAt>=0){u=(tt-morphAt)/MORPH;if(u>=1){cur=nxt;morphAt=-1;mode='hold';iA=cur;label=MODELS[cur].name;}else{mode='morph';label=MODELS[cur].name+' → '+MODELS[nxt].name;}}
+  else{mode='hold';label=MODELS[cur].name;}
+  stageEl.textContent=label;
+  const act=morphAt>=0?nxt:cur;chips.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===act)));if(cta&&chips[act])cta.href=`${cta.dataset.base}?m=${chips[act].dataset.m}`;
+  const solid=mode==='knot'?0:mode==='asm'?u:1;
+  yaw+=dt*.25*(1-solid);const ry=yaw*(1-solid)+solid*(Math.sin(tt*.35)*.65+.35)+dragYaw,cy=Math.cos(ry),sy=Math.sin(ry),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  const scale=Math.min(W*(W<700?.1:.082),H*.125), cx=W*.5, cyy=H*(W<700?.52:.57), cam=16;
+  alpha.fill(0);
+  for(const q of P){
+    q.t+=q.sp*dt*(1-solid*.9);
+    const br=Math.sin(tt*1.3+q.ph)*.02;let x,y,z,hl,nv,nw;
+    if(mode==='knot'||mode==='asm'){const k=knot(q.t,q.off),A=q.tg[0];
+      const m=mode==='knot'?0:ease(clampv((u-q.delay)/(1-q.delay),0,1));
+      x=k[0]+(A[0]-k[0])*m;y=k[1]+(A[1]-k[1])*m;z=k[2]+(A[2]-k[2])*m;hl=q.kd[0]&&m>.8;nv=q.nm[0];nw=m;}
+    else if(mode==='hold'){const A=q.tg[iA];x=A[0]*(1+br);y=A[1]*(1+br);z=A[2]*(1+br);hl=q.kd[iA];nv=q.nm[iA];nw=1;}
+    else{const A=q.tg[iA],B=q.tg[iB],m=ease(clampv((u-q.delay*.5)/(1-q.delay*.5),0,1)),bl=Math.sin(Math.PI*m)*1.4;
+      x=A[0]+(B[0]-A[0])*m+q.sw[0]*bl;y=A[1]+(B[1]-A[1])*m+q.sw[1]*bl;z=A[2]+(B[2]-A[2])*m+q.sw[2]*bl;hl=m<.5?q.kd[iA]:q.kd[iB];nv=m<.5?q.nm[iA]:q.nm[iB];nw=Math.abs(m-.5)*2;}
+    // rotate
+    let X=x*cy+z*sy, Z=-x*sy+z*cy; let Y=y*cp-Z*sp; Z=y*sp+Z*cp;
+    const f=cam/(cam-Z), sx=cx+X*f*scale, syy=cyy-Y*f*scale;
+    // cursor push
+    const dx=sx-mouse.x, dy=syy-mouse.y, d2=dx*dx+dy*dy;
+    if(d2<4500){const g=(1-d2/4500)*.7;q.vx+=dx/Math.sqrt(d2+1)*g;q.vy+=dy/Math.sqrt(d2+1)*g;}
+    q.vx*=.9;q.vy*=.9;q.x+=q.vx;q.y+=q.vy;q.x*=.94;q.y*=.94;
+    const px=sx+q.x, py=syy+q.y;
+    let nZ=-nv[0]*sy+nv[2]*cy;nZ=nv[1]*sp+nZ*cp;const fz=clampv((nZ+.35)/.6,0,1),vis=.4+.6*fz*fz*(3-2*fz);const a=((1-nw)+nw*vis)*(hl?1:.82);
+    const sz=q.s*f*(hl?1.15:1);
+    const v=a*190|0,ix=px|0,iy=py|0,n=sz>1.6?2:1;
+    for(let oy=0;oy<n;oy++){const yy=iy+oy;if(yy<0||yy>=H)continue;const row=yy*W;for(let ox=0;ox<n;ox++){const xx=ix+ox;if(xx<0||xx>=W)continue;alpha[row+xx]+=v;}}
+  }
+  for(let i=0,L=alpha.length;i<L;i++){const a=alpha[i];px32[i]=a?((a>255?255:a)<<24|BASE)>>>0:0;}
+  ctx.putImageData(img,0,0);
+  raf=requestAnimationFrame(frameLoop);
+}
+let onScreen=true,raf=requestAnimationFrame(frameLoop);
+new IntersectionObserver(es=>{onScreen=es[0].isIntersecting;if(onScreen&&!raf){last=performance.now();raf=requestAnimationFrame(frameLoop);}}).observe(hero);
+
 }
 
 /* «Почему førm»: фото манифеста раскрывается на весь экран и гаснет, тёмный блок поднимается под ним,
