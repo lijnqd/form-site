@@ -113,6 +113,7 @@ function initHome() {
     }
     g.innerHTML = s;
   }
+  setupPreloader();
   setupSplit();
   setupHud();
   setupWhy();
@@ -174,6 +175,76 @@ function setupStack() {
   };
   addScroll(() => { measure(); if (!raf2) raf2 = requestAnimationFrame(tick); });
 }
+
+/* прелоадер: однобитный dither (упорядоченная матрица 8×8). Пока грузится страница, из центра обложки
+   расходятся кольца — это и есть прогресс. На 100 кольца стягиваются в центр дома, тёмный фон
+   растворяется в dither-порядке, и в этот момент из пыли собирается дом из точек. Показываем раз за сессию. */
+function setupPreloader() {
+  const pre = $("#pre"); if (!pre) return;
+  let seen = false; try { seen = sessionStorage.getItem("form-pre") === "1"; } catch (e) {}
+  if (reduced || seen) { pre.remove(); return; }
+  try { sessionStorage.setItem("form-pre", "1"); } catch (e) {}
+  window.__preOn = true;
+  document.documentElement.classList.add("pre-lock"); window.lenis && lenis.stop();
+  const cv = $("canvas", pre), ctx = cv.getContext("2d"), num = $(".pre-num", pre), hero = $(".hero.hud");
+  const PS = 5, B8 = [0,32,8,40,2,34,10,42,48,16,56,24,50,18,58,26,12,44,4,36,14,46,6,38,60,28,52,20,62,30,54,22,3,35,11,43,1,33,9,41,51,19,59,27,49,17,57,25,15,47,7,39,13,45,5,37,63,31,55,23,61,29,53,21].map(v => (v + .5) / 64);
+  const INK = ((255 << 24) | (240 << 16) | (242 << 8) | 243) >>> 0, PAPER = ((255 << 24) | (13 << 16) | (12 << 8) | 11) >>> 0;
+  const ease = t => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  let pw, ph, img, p32;
+  const size = () => { pw = Math.ceil(innerWidth / PS); ph = Math.ceil(innerHeight / PS); cv.width = pw; cv.height = ph; img = ctx.createImageData(pw, ph); p32 = new Uint32Array(img.data.buffer); };
+  size(); addEventListener("resize", size);
+  let loaded = document.readyState === "complete"; addEventListener("load", () => (loaded = true));
+  let prog = 0, t0 = performance.now(), last = t0, closeAt = -1;
+  const frame = now => {
+    const dt = Math.min(.05, (now - last) / 1000), tt = (now - t0) / 1000; last = now;
+    prog = Math.min(loaded ? 1 : .9, prog + dt * (.3 + .22 * Math.random()) * (prog > .7 ? .7 : 1));
+    num.textContent = String(Math.round(prog * 100)).padStart(3, "0");
+    if (prog >= 1 && closeAt < 0) { closeAt = tt; window.__startHouse && window.__startHouse(); }
+    const c = closeAt < 0 ? 0 : Math.min(1, (tt - closeAt) / 1.1);
+    const hr = hero ? hero.getBoundingClientRect() : { left: 0, top: 0, width: innerWidth, height: innerHeight };
+    const ccx = (hr.left + hr.width * .5) / PS, ccy = (hr.top + hr.height * (hr.width < 700 ? .55 : .61)) / PS;
+    const R = (.08 + .92 * ease(prog)) * Math.hypot(pw, ph) * .6 * (1 - ease(c));
+    for (let y = 0; y < ph; y++) {
+      const row = y * pw, by = (y & 7) * 8, dy2 = (y - ccy) * (y - ccy);
+      for (let x = 0; x < pw; x++) {
+        const t = B8[by + (x & 7)], d = Math.sqrt((x - ccx) * (x - ccx) + dy2);
+        let f = 0; if (d < R) { const e = 1 - d / R; f = (.5 + .5 * Math.sin(d * .32 - tt * 5)) * (.25 + .75 * e) + e * e * .35; }
+        p32[row + x] = f > t ? INK : (t < c * 1.5 ? 0 : PAPER);
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    num.style.opacity = closeAt < 0 ? 1 : Math.max(0, 1 - c * 3);
+    if (c >= 1) { pre.remove(); document.documentElement.classList.remove("pre-lock"); window.lenis && lenis.start(); dispatchEvent(new Event("resize")); return; }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+/* курсор-прицел: рамка с перекрестием и живые координаты X/Y. Догоняет мышь с небольшой инерцией,
+   над ссылками и кнопками увеличивается, цвет сам инвертируется на светлом и тёмном фоне. На тачах не включается. */
+function setupCursor() {
+  if (!matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+  const c = document.createElement("div"); c.className = "cc"; c.setAttribute("aria-hidden", "true");
+  c.innerHTML = '<i class="cc-r"></i><i class="cc-h"></i><i class="cc-v"></i><span class="cc-t"></span>';
+  document.body.appendChild(c); document.documentElement.classList.add("has-cc");
+  const label = $(".cc-t", c), pad = v => String(Math.max(0, Math.round(v))).padStart(4, "0");
+  let x = 0, y = 0, tx = 0, ty = 0, on = false;
+  addEventListener("pointermove", e => {
+    if (e.pointerType !== "mouse") return;
+    tx = e.clientX; ty = e.clientY; if (!on) { x = tx; y = ty; on = true; c.classList.add("on"); }
+    const t = e.target; c.classList.toggle("big", !!(t && t.closest && t.closest("a, button, [role=slider], label, input")));
+  }, { passive: true });
+  document.addEventListener("mouseout", e => { if (!e.relatedTarget) { on = false; c.classList.remove("on"); } });
+  const k = reduced ? 1 : .24;
+  const loop = () => {
+    x += (tx - x) * k; y += (ty - y) * k;
+    c.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
+    label.textContent = `X ${pad(tx)}  Y ${pad(ty + scrollY)}`;
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+setupCursor();
 
 /* обложка: тысячи светящихся точек сначала текут по петле, потом собираются в дом.
    Клик по дому или кнопки 01–04 переключают модель, частицы перетекают в новую форму.
@@ -245,7 +316,8 @@ const P=TG[0].map((t,i)=>{const a=Math.random()*6.283,rr=Math.pow(Math.random(),
     sw:[Math.random()*2-1,Math.random()*2-1,Math.random()*2-1],
     x:0,y:0,z:0,vx:0,vy:0,ph:Math.random()*6.283,s:.75+Math.random()*.7};});
 /* ---------- timeline: knot → 01, then 01 → 02 → 03 → 04 → 01 … ---------- */
-const INTRO=0,ASM=1.8,MORPH=2;let cur=0,nxt=1,morphAt=-1,tNow=0;
+const INTRO=0,ASM=1.8,MORPH=2;let cur=0,nxt=1,morphAt=-1,tNow=0,asmAt=window.__preOn?-1:0;
+window.__startHouse=()=>{if(asmAt<0)asmAt=tNow;};  // the preloader starts the assembly when it opens
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 let yaw=.5,pitch=-.32,dragYaw=0,dragging=null,mouse={x:-1e4,y:-1e4};
 frame.addEventListener('pointerdown',e=>{if(e.target.closest('a,button'))return;dragging={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY};frame.classList.add('drag');frame.setPointerCapture(e.pointerId);});
@@ -253,9 +325,9 @@ frame.addEventListener('pointermove',e=>{const r=frame.getBoundingClientRect();m
   if(dragging){dragYaw+=(e.clientX-dragging.x)*.008;pitch=clampv(pitch+(e.clientY-dragging.y)*.004,-.9,.4);dragging.x=e.clientX;dragging.y=e.clientY;}});
 frame.addEventListener('pointerleave',()=>{mouse.x=mouse.y=-1e4;});
 const chips=[...hero.querySelectorAll('.hud-models button')];
-const goTo=i=>{if(morphAt>=0||tNow<INTRO+ASM||i===cur)return;nxt=i;morphAt=tNow;};
+const goTo=i=>{if(morphAt>=0||asmAt<0||tNow<asmAt+ASM||i===cur)return;nxt=i;morphAt=tNow;};
 chips.forEach((b,i)=>b.addEventListener('click',()=>goTo(i)));
-const up=e=>{if(dragging&&e.type==='pointerup'&&Math.hypot(e.clientX-dragging.sx,e.clientY-dragging.sy)<6&&morphAt<0&&tNow>INTRO+ASM){goTo((cur+1)%MODELS.length);}dragging=null;frame.classList.remove('drag');};frame.addEventListener('pointerup',up);frame.addEventListener('pointercancel',up);
+const up=e=>{if(dragging&&e.type==='pointerup'&&Math.hypot(e.clientX-dragging.sx,e.clientY-dragging.sy)<6&&morphAt<0&&asmAt>=0&&tNow>asmAt+ASM){goTo((cur+1)%MODELS.length);}dragging=null;frame.classList.remove('drag');};frame.addEventListener('pointerup',up);frame.addEventListener('pointercancel',up);
 
 const t0=performance.now();let last=t0;
 function frameLoop(now){
@@ -264,8 +336,8 @@ function frameLoop(now){
   // phase: intro, then hold the current model until a click starts the morph
   let mode,iA=cur,iB=nxt,u=0,label;
   if(RM){mode='hold';label=MODELS[cur].name;}
-  else if(tt<INTRO){mode='knot';label='поток';}
-  else if(tt<INTRO+ASM){mode='asm';u=(tt-INTRO)/ASM;label='сборка';}
+  else if(asmAt<0){mode='knot';label='поток';}
+  else if(tt<asmAt+ASM){mode='asm';u=(tt-asmAt)/ASM;label='сборка';}
   else if(morphAt>=0){u=(tt-morphAt)/MORPH;if(u>=1){cur=nxt;morphAt=-1;mode='hold';iA=cur;label=MODELS[cur].name;}else{mode='morph';label=MODELS[cur].name+' → '+MODELS[nxt].name;}}
   else{mode='hold';label=MODELS[cur].name;}
   stageEl.textContent=label;
