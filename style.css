@@ -491,3 +491,12 @@ html.has-cc,html.has-cc *{cursor:none!important}
 .cc-v{position:absolute;top:-26px;left:0;width:1px;height:52px;background:linear-gradient(#fff 0 12px,transparent 12px 40px,#fff 40px)}
 .cc-t{position:absolute;left:20px;top:16px;font-family:var(--f-mono);font-size:11px;line-height:1;white-space:pre;transition:transform .25s}
 .cc.big .cc-t{transform:translate(8px,6px)}
+
+/* ===== размытие у нижнего края ===== */
+.edge-blur{position:fixed;left:0;right:0;bottom:0;height:150px;z-index:45;pointer-events:none}
+.edge-blur i{position:absolute;inset:0}
+.edge-blur i:nth-child(1){backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);-webkit-mask:linear-gradient(to top,#000 75%,transparent);mask:linear-gradient(to top,#000 75%,transparent)}
+.edge-blur i:nth-child(2){backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);-webkit-mask:linear-gradient(to top,#000 50%,transparent 75%);mask:linear-gradient(to top,#000 50%,transparent 75%)}
+.edge-blur i:nth-child(3){backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);-webkit-mask:linear-gradient(to top,#000 25%,transparent 50%);mask:linear-gradient(to top,#000 25%,transparent 50%)}
+.edge-blur i:nth-child(4){backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);-webkit-mask:linear-gradient(to top,#000 0%,transparent 25%);mask:linear-gradient(to top,#000 0%,transparent 25%)}
+@media (max-width:820px){.edge-blur{height:100px}}
