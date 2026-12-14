@@ -437,7 +437,7 @@ html.lenis,html.lenis body{height:auto}
 /* ===== обложка: режим осмотра (тёмный экран, дом на орбите, поворот мышкой) ===== */
 .top{position:sticky;top:0;z-index:46;padding:12px max(var(--gut), env(safe-area-inset-right, 0px)) 0 max(var(--gut), env(safe-area-inset-left, 0px))}
 .top .lang a.on{background:var(--ink);color:var(--cream)}
-.hero.hud{background:#0B0C0D radial-gradient(circle,rgba(243,242,240,.16) 1px,transparent 1.4px) 0 0/48px 48px;height:min(885px,calc(100svh - 76px));cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.hero.hud{background:#0B0C0D radial-gradient(circle,rgba(243,242,240,.2) .9px,transparent 1.2px) 0 0/48px 48px;height:min(885px,calc(100svh - 76px));cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .hero.hud.drag{cursor:grabbing}
 .hero.hud::after{display:none}
 .hud-glow{position:absolute;left:50%;top:54%;width:56%;height:46%;transform:translate(-50%,-50%);border-radius:50%;background:rgba(170,164,154,.16);filter:blur(140px);pointer-events:none}
@@ -476,8 +476,8 @@ html.lenis,html.lenis body{height:auto}
 @media (prefers-reduced-motion:reduce){.hud-house{animation:none;opacity:1}}
 
 /* ===== прелоадер (dither) ===== */
-.pre{position:fixed;inset:0;z-index:200;background:#0B0C0D}
-.pre canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+#pre{position:fixed;inset:0;z-index:200;background:#0B0C0D}
+#pre canvas{position:absolute;display:block}
 .pre-num{position:absolute;left:24px;bottom:16px;font-family:var(--f-mono);font-weight:500;font-size:clamp(64px,10vw,150px);line-height:1;letter-spacing:-.04em;color:#F3F2F0;mix-blend-mode:difference}
 .pre-lab{position:absolute;left:24px;top:22px;font-family:var(--f-mono);font-size:12px;color:rgba(243,242,240,.6)}
 html.pre-lock{overscroll-behavior:none}

@@ -177,55 +177,106 @@ function setupStack() {
   addScroll(() => { measure(); if (!raf2) raf2 = requestAnimationFrame(tick); });
 }
 
-/* прелоадер: однобитный dither (упорядоченная матрица 8×8). Пока грузится страница, из центра обложки
-   расходятся кольца — это и есть прогресс. На 100 кольца стягиваются в центр дома, тёмный фон
-   растворяется в dither-порядке, и в этот момент из пыли собирается дом из точек. Показываем раз за сессию. */
+/* прелоадер: «Metaball Loader» (Louis Studios) — восемь капель бегут по наклонному кольцу, слипаются в цепочку и
+   снова рвутся. Рисуется WebGL-шейдером как поле расстояний с мягким минимумом. Когда страница готова, капли
+   рассыпаются на точки: каждая точка дома стартует из пикселя капли и летит на своё место в обложке. */
+const MB = (() => {
+  const LOOP = 12, LAPS = 2.5, CROWD = .12, CROWD_LAPS = .5, CROWD_AT = -1.96, TAU = Math.PI * 2;
+  const RING = { x: .0115, y: -4e-4, a: .9542, b: .5154, tilt: -.7719 }, RING_RMS = Math.sqrt((RING.a * RING.a + RING.b * RING.b) / 2), VIEW = 1.25, SWELL = .57;
+  const START = [-2.8303,-.0083,.2219,1.0739,-.3467,.14,-2.0853,.0182,.2663,1.1087,.0849,.1417,-1.3366,-.0178,.2831,1.0344,.3093,.2817,-.5366,.0082,.2022,1.2797,.9439,.1433,.3029,-.001,.1912,1.436,-.4578,.135,1.0609,-2e-4,.2401,1.1389,-.3306,.1183,1.7501,-.002,.2661,1.1877,.0899,.1317,2.5108,.0052,.242,1.1876,.0444,.1383];
+  const N = START.length / 6;
+  const pathSpeed = th => Math.hypot(RING.a * Math.sin(th), RING.b * Math.cos(th)) / RING_RMS;
+  const wave = (at0, mean, amp, k, flip) => { const c = Math.max(amp, Math.abs(at0 - mean) * 1.05), s = Math.asin(Math.max(-1, Math.min(1, (at0 - mean) / c))); return { m: mean, c, k, p: flip ? Math.PI - s : s }; };
+  const waveAt = (w, ph) => w.m + w.c * Math.sin(w.k * ph + w.p);
+  const rng = seed => () => { seed = seed + 1831565813 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const BEADS = (() => { const r = rng(7), out = []; for (let i = 0; i < N; i++) { const [th, rho, size, aspect, turn, neck] = START.slice(i * 6, i * 6 + 6);
+    const drift = [1, 2, 3].map(k => ({ a: (.01 + r() * .02) / k, k, p: r() * TAU }));
+    let u = th; for (let n = 0; n < 24; n++) u -= (u + CROWD * Math.sin(u - CROWD_AT) - th) / (1 + CROWD * Math.cos(u - CROWD_AT));
+    out.push({ th: u, base: size / Math.pow(pathSpeed(th), SWELL), drift, rho: wave(rho, 0, .012, 1 + Math.floor(r() * 2), r() < .5), breath: wave(1, 1, .05, 1 + Math.floor(r() * 3), r() < .5),
+      aspect: wave(aspect, Math.max(1.08, (aspect + 1.02) / 2), .06, 1 + Math.floor(r() * 2), r() < .5), turn: wave(turn, 0, .15, 1, r() < .5), neck: wave(neck, Math.max(.15, (neck + .12) / 2), .035, 1 + Math.floor(r() * 3), r() < .5) }); } return out; })();
+  const OVERLAP = .04, CUSHION = .04;
+  const ORDER = BEADS.map((b, i) => [b.th, i]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  const TH = new Float64Array(N), SIZE = new Float64Array(N), ASP = new Float64Array(N), TURN = new Float64Array(N), RHO = new Float64Array(N);
+  function solve(t, pos, rad, neck) {
+    const ph = TAU * ((t % LOOP + LOOP) % LOOP) / LOOP, tilt = RING.tilt + ph / 2, ct = Math.cos(tilt), st = Math.sin(tilt);
+    for (let i = 0; i < N; i++) { const b = BEADS[i]; let u = b.th + LAPS * ph; for (const d of b.drift) u += d.a * (Math.sin(d.k * ph + d.p) - Math.sin(d.p));
+      TH[i] = u + CROWD * Math.sin(u - CROWD_AT - CROWD_LAPS * ph); SIZE[i] = b.base * waveAt(b.breath, ph); ASP[i] = Math.max(1, waveAt(b.aspect, ph)); TURN[i] = waveAt(b.turn, ph); RHO[i] = waveAt(b.rho, ph); }
+    const reach = (k, th) => { const s = SIZE[k] * Math.pow(pathSpeed(th), SWELL), c = Math.cos(TURN[k]), sn = Math.sin(TURN[k]); return s / Math.hypot(c / Math.sqrt(ASP[k]), sn * Math.sqrt(ASP[k])); };
+    for (let pass = 0; pass < 4; pass++) for (let n = 0; n < N; n++) { const i = ORDER[n], j = ORDER[(n + 1) % N], wrap = n === N - 1 ? TAU : 0;
+      const tj = TH[j] + wrap + Math.round((TH[i] - TH[j] - wrap) / TAU) * TAU;
+      const dx = (RING.a + RHO[j]) * Math.cos(tj) - (RING.a + RHO[i]) * Math.cos(TH[i]), dy = (RING.b + RHO[j]) * Math.sin(tj) - (RING.b + RHO[i]) * Math.sin(TH[i]);
+      const deficit = reach(i, TH[i]) + reach(j, tj) - OVERLAP - Math.hypot(dx, dy); if (deficit <= -CUSHION) continue;
+      const push = deficit >= CUSHION ? deficit : (deficit + CUSHION) * (deficit + CUSHION) / (4 * CUSHION), dth = push / (RING_RMS * pathSpeed((TH[i] + tj) / 2)) / 2; TH[i] -= dth; TH[j] += dth; }
+    for (let i = 0; i < N; i++) { const th = TH[i], lx = (RING.a + RHO[i]) * Math.cos(th), ly = (RING.b + RHO[i]) * Math.sin(th), tx = -RING.a * Math.sin(th), ty = RING.b * Math.cos(th);
+      const size = SIZE[i] * Math.pow(pathSpeed(th), SWELL), ang = Math.atan2(st * tx + ct * ty, ct * tx - st * ty) + TURN[i];
+      pos[i * 4] = RING.x + ct * lx - st * ly; pos[i * 4 + 1] = RING.y + st * lx + ct * ly; pos[i * 4 + 2] = Math.cos(ang); pos[i * 4 + 3] = Math.sin(ang);
+      rad[i * 2] = size * Math.sqrt(ASP[i]); rad[i * 2 + 1] = size / Math.sqrt(ASP[i]); neck[i] = waveAt(BEADS[i].neck, ph); }
+  }
+  const frag = der => `${der ? "#extension GL_OES_standard_derivatives : enable" : ""}
+precision highp float;
+uniform vec2 uRes; uniform vec4 uBead[${N}]; uniform vec2 uAxis[${N}]; uniform float uNeck[${N}]; uniform vec4 uColor;
+float ellipse(vec2 p, vec4 b, vec2 r) { vec2 d = p - b.xy; vec2 q = vec2(b.z * d.x + b.w * d.y, -b.w * d.x + b.z * d.y); float k0 = length(q / r); float k1 = length(q / (r * r)); return k0 * (k0 - 1.0) / max(k1, 1e-5); }
+float smin(float a, float b, float k) { float h = max(k - abs(a - b), 0.0) / k; return min(a, b) - h * h * k * 0.25; }
+void main() {
+  float unit = ${VIEW.toFixed(4)} / (0.5 * uRes.y);
+  vec2 p = (gl_FragCoord.xy - 0.5 * uRes) * unit; p.y = -p.y;
+  float d = ellipse(p, uBead[0], uAxis[0]);
+  for (int i = 1; i < ${N}; i++) d = smin(d, ellipse(p, uBead[i], uAxis[i]), uNeck[i]);
+  ${der ? "float w = max(length(vec2(dFdx(d), dFdy(d))), 1e-6);" : "float w = unit;"}
+  float a = clamp(0.5 - d / w, 0.0, 1.0);
+  gl_FragColor = vec4(uColor.rgb, 1.0) * (uColor.a * a);
+}`;
+  return { N, solve, frag };
+})();
+
 function setupPreloader() {
   const pre = $("#pre"); if (!pre) return;
   let seen = false; try { seen = sessionStorage.getItem("form-pre") === "1"; } catch (e) {}
   if (reduced || seen) { pre.remove(); return; }
   try { sessionStorage.setItem("form-pre", "1"); } catch (e) {}
+  const cv = $("canvas", pre), num = $(".pre-num", pre), hero = $(".hero.hud");
+  const gl = cv.getContext("webgl", { premultipliedAlpha: true, alpha: true, antialias: false, preserveDrawingBuffer: true });
+  if (!gl) { pre.remove(); return; }
   window.__preOn = true;
   document.documentElement.classList.add("pre-lock"); window.lenis && lenis.stop();
-  const cv = $("canvas", pre), ctx = cv.getContext("2d"), num = $(".pre-num", pre), hero = $(".hero.hud");
-  const PS = 5, B8 = [0,32,8,40,2,34,10,42,48,16,56,24,50,18,58,26,12,44,4,36,14,46,6,38,60,28,52,20,62,30,54,22,3,35,11,43,1,33,9,41,51,19,59,27,49,17,57,25,15,47,7,39,13,45,5,37,63,31,55,23,61,29,53,21].map(v => (v + .5) / 64);
-  const INK = ((255 << 24) | (240 << 16) | (242 << 8) | 243) >>> 0, PAPER = ((255 << 24) | (13 << 16) | (12 << 8) | 11) >>> 0;
-  const ease = t => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-  let pw, ph, img, p32;
-  const size = () => { pw = Math.ceil(innerWidth / PS); ph = Math.ceil(innerHeight / PS); cv.width = pw; cv.height = ph; img = ctx.createImageData(pw, ph); p32 = new Uint32Array(img.data.buffer); };
-  size(); addEventListener("resize", size);
-  // ждём только разметку и шрифты, а не все картинки страницы: так загрузка идёт меньше секунды
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+  const der = !!gl.getExtension("OES_standard_derivatives"), prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, "attribute vec2 aPos;void main(){gl_Position=vec4(aPos,0.,1.);}")); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, MB.frag(der)));
+  gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { pre.remove(); window.__preOn = false; document.documentElement.classList.remove("pre-lock"); return; }
+  gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, "aPos"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const U = n => gl.getUniformLocation(prog, n), uRes = U("uRes"), uBead = U("uBead"), uAxis = U("uAxis"), uNeck = U("uNeck"), uColor = U("uColor");
+  const pos = new Float32Array(MB.N * 4), rad = new Float32Array(MB.N * 2), neck = new Float32Array(MB.N);
+  const dpr = Math.min(2, window.devicePixelRatio || 1), SIZE = Math.round(Math.min(200, innerWidth * .32)), px = Math.round(SIZE * dpr);
+  cv.width = cv.height = px; cv.style.width = cv.style.height = SIZE + "px"; gl.viewport(0, 0, px, px); gl.clearColor(0, 0, 0, 0);
+  // капли стоят там, где потом соберётся дом
+  const place = () => { const r = hero ? hero.getBoundingClientRect() : { left: 0, top: 0, width: innerWidth, height: innerHeight };
+    cv.style.left = (r.left + r.width / 2 - SIZE / 2) + "px"; cv.style.top = (r.top + r.height * (r.width < 700 ? .55 : .61) - SIZE / 2) + "px"; };
+  place(); addEventListener("resize", place);
   let loaded = false; (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => (loaded = true));
-  let prog = 0, t0 = performance.now(), last = t0, closeAt = -1;
+  let prog_ = 0, t0 = performance.now(), last = t0, done = false;
+  const MIN = 1.6; // капли успевают пробежать круг-другой
   const frame = now => {
-    const dt = Math.min(.12, (now - last) / 1000), tt = (now - t0) / 1000; last = now;
-    prog = Math.min(loaded ? 1 : .9, prog + dt * (1.6 + .6 * Math.random()));
-    num.textContent = String(Math.round(prog * 100)).padStart(3, "0");
-    if (prog >= 1 && closeAt < 0) {
-      closeAt = tt;
-      // кадр замирает, белые пиксели колец становятся стартовыми точками дома, слой плавно гаснет поверх
-      const pts = [];
-      for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) if (p32[y * pw + x] === INK) pts.push(x * PS + PS / 2, y * PS + PS / 2);
+    const dt = Math.min(.1, (now - last) / 1000), tt = (now - t0) / 1000; last = now;
+    prog_ = Math.min(loaded ? 1 : .9, prog_ + dt / MIN);
+    num.textContent = String(Math.round(prog_ * 100)).padStart(3, "0");
+    MB.solve(tt * 1.4, pos, rad, neck);
+    gl.clear(gl.COLOR_BUFFER_BIT); gl.uniform2f(uRes, px, px); gl.uniform4fv(uBead, pos); gl.uniform2fv(uAxis, rad); gl.uniform1fv(uNeck, neck);
+    gl.uniform4f(uColor, 243 / 255, 242 / 255, 240 / 255, 1); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (prog_ >= 1 && !done) {
+      done = true;
+      // читаем последний кадр: каждый закрашенный пиксель капель — стартовая точка для частиц дома
+      const data = new Uint8Array(px * px * 4); gl.readPixels(0, 0, px, px, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      const r = cv.getBoundingClientRect(), pts = [];
+      for (let y = 0; y < px; y++) for (let x = 0; x < px; x++) if (data[((px - 1 - y) * px + x) * 4 + 3] > 128) pts.push(r.left + (x + .5) / dpr, r.top + (y + .5) / dpr);
       window.__housePts = pts; window.__startHouse && window.__startHouse(pts);
-      pre.style.transition = "opacity .4s ease"; pre.style.opacity = "0";
-      setTimeout(() => { pre.remove(); document.documentElement.classList.remove("pre-lock"); window.lenis && lenis.start(); dispatchEvent(new Event("resize")); }, 420);
+      cv.style.transition = "opacity .25s linear"; cv.style.opacity = "0";
+      num.style.transition = "opacity .2s linear"; num.style.opacity = "0";
+      pre.style.transition = "background-color .45s ease"; pre.style.backgroundColor = "rgba(11,12,13,0)";
+      setTimeout(() => { pre.remove(); document.documentElement.classList.remove("pre-lock"); window.lenis && lenis.start(); dispatchEvent(new Event("resize")); }, 480);
       return;
     }
-    const c = 0;
-    const hr = hero ? hero.getBoundingClientRect() : { left: 0, top: 0, width: innerWidth, height: innerHeight };
-    const ccx = (hr.left + hr.width * .5) / PS, ccy = (hr.top + hr.height * (hr.width < 700 ? .55 : .61)) / PS;
-    const R = (.08 + .92 * ease(prog)) * Math.hypot(pw, ph) * .6 * (1 - ease(c));
-    for (let y = 0; y < ph; y++) {
-      const row = y * pw, by = (y & 7) * 8, dy2 = (y - ccy) * (y - ccy);
-      for (let x = 0; x < pw; x++) {
-        const t = B8[by + (x & 7)], d = Math.sqrt((x - ccx) * (x - ccx) + dy2);
-        let f = 0; if (d < R) { const e = 1 - d / R; f = (.5 + .5 * Math.sin(d * .32 - tt * 5)) * (.25 + .75 * e) + e * e * .35; }
-        p32[row + x] = f > t ? INK : (t < c * 1.5 ? 0 : PAPER);
-      }
-    }
-    ctx.putImageData(img, 0, 0);
-    num.style.opacity = closeAt < 0 ? 1 : Math.max(0, 1 - c * 3);
-    if (c >= 1) { pre.remove(); document.documentElement.classList.remove("pre-lock"); window.lenis && lenis.start(); dispatchEvent(new Event("resize")); return; }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
@@ -352,7 +403,7 @@ const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let W=0,H=0,DPR=1;
 let img,px32,alpha,zb,PX,zb2=null;const BASE=(235<<16)|(242<<8)|246;
 // рисуем в реальных пикселях экрана (на ретине ×2), иначе точки мыльные; на очень больших экранах ×1.5, чтобы не тормозило
-const resize=()=>{const cw=frame.clientWidth,ch=frame.clientHeight,d=Math.min(2,window.devicePixelRatio||1);DPR=cw*ch*d*d>3.2e6?Math.min(d,1.5):d;W=Math.round(cw*DPR);H=Math.round(ch*DPR);cv.width=W;cv.height=H;img=ctx.createImageData(W,H);px32=new Uint32Array(img.data.buffer);alpha=new Uint16Array(W*H);};
+const resize=()=>{const cw=frame.clientWidth,ch=frame.clientHeight,d=Math.min(2,window.devicePixelRatio||1);DPR=d;W=Math.round(cw*DPR);H=Math.round(ch*DPR);cv.width=W;cv.height=H;img=ctx.createImageData(W,H);px32=new Uint32Array(img.data.buffer);alpha=new Uint16Array(W*H);};
 new ResizeObserver(resize).observe(frame);resize();
 
 /* ---------- four models from the sketch (rounded shells, solar roof, door + lock, windows) ---------- */
@@ -418,7 +469,7 @@ const idle=window.requestIdleCallback||(f=>setTimeout(f,200));
 const later=j=>{if(j>=MODELS.length)return;idle(()=>{ensure(j);later(j+1);},{timeout:3000});};
 const INTRO=0,ASM=1.3,MORPH=2;let cur=0,nxt=1,morphAt=-1,tNow=0,asmAt=window.__preOn?-1:0;if(asmAt===0)setTimeout(()=>later(1),(ASM+.3)*1000);
 // прелоадер отдаёт экранные координаты своих белых пикселей: точки дома стартуют прямо из колец
-window.__startHouse=pts=>{if(asmAt>=0)return;asmAt=tNow;setTimeout(()=>later(1),(ASM+.3)*1000);if(pts&&pts.length){const r=hero.getBoundingClientRect();for(const q of P){const k=(Math.random()*pts.length/2|0)*2;q.ss=[(pts[k]-r.left+(Math.random()-.5)*5)*DPR,(pts[k+1]-r.top+(Math.random()-.5)*5)*DPR];}}};
+window.__startHouse=pts=>{if(asmAt>=0)return;asmAt=tNow;setTimeout(()=>later(1),(ASM+.3)*1000);if(pts&&pts.length){const r=hero.getBoundingClientRect();for(const q of P){const k=(Math.random()*pts.length/2|0)*2;q.ss=[(pts[k]-r.left+(Math.random()-.5)*1.5)*DPR,(pts[k+1]-r.top+(Math.random()-.5)*1.5)*DPR];}}};
 if(window.__housePts)window.__startHouse(window.__housePts);
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 let yaw=.5,pitch=-.06,dragYaw=0,dragging=null,mouse={x:-1e4,y:-1e4};
@@ -486,7 +537,7 @@ function frameLoop(now){
     const gx=px/GS|0,gy=py/GS|0;if(gx<0||gy<0||gx>=gw||gy>=gh)continue;
     if(occ&&Z<ZB[gy*gw+gx]-.35)continue;
     // каждая точка — квадрат 2×2 (крупные 3×3): поверхность получается сплошнее
-    const v=al*(DPR>1?105:120)|0,ix=px|0,iy=py|0,n=(DPR>1?3:2)+(big?1:0);
+    const v=al*(DPR>1?170:120)|0,ix=px|0,iy=py|0,n=2+(big?1:0);  // на ретине точка = 1 css-пиксель: чётко
     for(let oy=0;oy<n;oy++){const yy=iy+oy;if(yy<0||yy>=H)continue;const row=yy*W;for(let ox=0;ox<n;ox++){const xx=ix+ox;if(xx<0||xx>=W)continue;alpha[row+xx]+=v;}}}
   for(let i=0,L=alpha.length;i<L;i++){const a=alpha[i];px32[i]=a?((a>255?255:a)<<24|BASE)>>>0:0;}
   ctx.putImageData(img,0,0);
