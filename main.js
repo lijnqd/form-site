@@ -909,9 +909,9 @@ const scene = document.getElementById("hw");
 const BG = "#0b0c0d", HI = "#e9e7e2", MID = "#8a8780", LO = "#46443f", FAINT = "#26272a";
 const MODELS = [
   { n: "førm 01", a: L("22,7 м²", "22.7 m²"), L: 6.5, W: 3.5 },
-  { n: "førm 02", a: L("35 м²", "35 m²"), L: 6.5, W: 3.5, ver: 2.4 },
+  { n: "førm 02", a: L("35 м²", "35 m²"), L: 6.5, W: 3.5, porch: 1 },
   { n: "førm 03", a: L("36 м²", "36 m²"), L: 10, W: 3.5 },
-  { n: "førm 04", a: L("55 м²", "55 m²"), L: 10, W: 3.5, ver: 2.4 }
+  { n: "førm 04", a: L("55 м²", "55 m²"), L: 10, W: 3.5, porch: 1 }
 ];
 const H = 3;
 const hcl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -957,48 +957,51 @@ function box(x0, y0, z0, L, Wd, h, o = {}) {
          shape([p(L, 0, 0), p(L, Wd, 0), p(L, Wd, h), p(L, 0, h)], { draw: d, stroke: st, sw, r }) +
          shape([p(0, 0, h), p(L, 0, h), p(L, Wd, h), p(0, Wd, h)], { draw: d, stroke: st, sw, r });
 }
-// дом førm: корпус, рамка фасада, окно, дверь с круглым замком, жалюзи, панели на крыше
+// дом førm по новым эскизам: скруглённый корпус-«труба», сплошная сетка солнечных панелей на крыше.
+// Короткий модуль: дверь слева, большое окно справа. Длинный: окна по краям, дверь по центру.
+// porch: фасад утоплен внутрь корпуса, края корпуса выступают рамкой (модели 02 и 04).
+let clipN = 0;
 function house(x0, y0, z0, L, Wd, o = {}) {
-  const b = o.build ?? 1, det = o.detail ?? 1, sol = o.solar ?? 1, g = o.glow ?? 0;
+  const b = o.build ?? 1, det = o.detail ?? 1, sol = o.solar ?? 1, g = o.glow ?? 0, porch = o.porch ?? 0, long = hcl((L - 7) / 2.5);
   let s = "";
   if (o.shadow) { const c = P(x0 + L / 2, y0 + Wd / 2, 0); s += `<ellipse cx="${f1(c[0])}" cy="${f1(c[1] + 6)}" rx="${f1((L + Wd) * C * k * .5)}" ry="${f1((L + Wd) * .25 * k * .5)}" fill="#000" opacity="${.35 * o.shadow}"/>`; }
-  s += box(x0, y0, z0, L, Wd, H, { draw: b, sw: 1.2, r: k * .35 });
+  s += box(x0, y0, z0, L, Wd, H, { draw: b, sw: 1.2, r: k * .5 });
   if (det <= 0) return s;
-  const F = (u, v) => P(x0 + u, y0 + Wd, z0 + v);          // фасад
-  const E = (u, v) => P(x0 + L, y0 + u, z0 + v);           // торец
-  const T = (u, v) => P(x0 + u, y0 + v, z0 + H);           // крыша
-  // светлая рамка по фасаду
-  s += shape(quad(F, .3, .3, L - .3, H - .3), { fill: "none", stroke: g > 0 ? "#f2c48b" : MID, sw: .9 + g * .8, r: k * .28, draw: det, op: .55 + .45 * g });
-  // жалюзи слева на фасаде
-  for (let u = .6; u < L * .13; u += .14) s += line(F(u, .7), F(u, H - .7), LO, .8, "", det);
-  // дверь и круглый замок
-  const d0 = L * .16, d1 = L * .28;
-  s += shape(quad(F, d0, .55, d1, H - .6), { fill: "none", stroke: HI, sw: .9, r: k * .2, draw: det });
-  const cc = F((d0 + d1) / 2, H * .52), rr = Math.min(.2, (d1 - d0) * .28) * k;
-  s += `<ellipse cx="${f1(cc[0])}" cy="${f1(cc[1])}" rx="${f1(rr * .9)}" ry="${f1(rr)}" transform="rotate(-30 ${f1(cc[0])} ${f1(cc[1])})" fill="none" stroke="${HI}" stroke-width=".9" opacity="${det}"/>`;
-  // окно
-  const w0 = L * .36, w1 = L - .65, win = quad(F, w0, .55, w1, H - .55);
-  if (g > 0) s += `<path d="${rpath(win, k * .2)}" fill="url(#warm)" opacity="${g}"/>`;
-  s += shape(win, { fill: "none", stroke: HI, sw: 1, r: k * .2, draw: det });
-  // интерьер в окне: кровать, столик, стулья
-  const bx = w0 + (w1 - w0) * .52, io = det * .8;
-  s += shape(quad(F, bx, .55, w1 - .15, 1.05), { fill: "none", stroke: g > .5 ? "#3a2a1a" : MID, sw: .8, r: 3, draw: io });
-  s += line(F(bx, 1.05), F(bx, 1.5), g > .5 ? "#3a2a1a" : MID, .8, "", io);
-  const tx = w0 + (w1 - w0) * .24, ic = g > .5 ? "#3a2a1a" : MID;
-  s += line(F(tx - .35, 1.15), F(tx + .35, 1.15), ic, .8, "", io) + line(F(tx, 1.15), F(tx, .55), ic, .8, "", io);
-  [tx - .7, tx + .55].forEach(cx => { s += line(F(cx, .55), F(cx, 1.45), ic, .8, "", io) + line(F(cx, .95), F(cx + .25, .95), ic, .8, "", io); });
-  // жалюзи на торце
-  for (let u = .4; u < Wd - .3; u += .2) s += line(E(u, .6), E(u, H - .6), LO, .8, "", det);
-  // панели на крыше
+  const F = (u, v) => P(x0 + u, y0 + Wd, z0 + v);                       // плоскость фасада
+  const dp = porch * .8, Fi = (u, v) => P(x0 + u, y0 + Wd - dp, z0 + v); // утопленный фасад
+  const E = (u, v) => P(x0 + L, y0 + u, z0 + v), T = (u, v) => P(x0 + u, y0 + v, z0 + H);
+  let face = "";
+  if (porch > .02) {
+    // проём в корпусе и глубина: видимые рёбра от проёма к утопленной стене
+    const rim = .28, op = quad(F, rim, rim, L - rim, H - rim), id = `hwc${clipN++}`;
+    s += `<defs><clipPath id="${id}"><path d="${rpath(op, k * .38)}"/></clipPath></defs>`;
+    s += shape(op, { fill: "#101113", stroke: HI, sw: 1, r: k * .38, draw: det, op: porch });
+    face += shape(quad(Fi, rim, rim, L - rim, H - rim), { fill: "none", stroke: LO, sw: .9, r: k * .3, draw: det, op: porch });
+    [[rim, H - rim], [L - rim, H - rim], [rim, rim]].forEach(([u, v]) => face += line(F(u, v), Fi(u, v), LO, .9, "", det * porch));
+    s += `<g clip-path="url(#${id})">`;
+  }
+  // дверь с круглым замком
+  const dc = hlerp(1.35, L / 2, long), d0 = dc - .45, d1 = dc + .45;
+  face += shape(quad(Fi, d0, .4, d1, H - .5), { fill: "none", stroke: HI, sw: .9, r: k * .18, draw: det });
+  const cc = Fi(dc, H * .55), rr = .2 * k;
+  face += `<ellipse cx="${f1(cc[0])}" cy="${f1(cc[1])}" rx="${f1(rr * .9)}" ry="${f1(rr)}" transform="rotate(-30 ${f1(cc[0])} ${f1(cc[1])})" fill="${HI}" opacity="${det * .85}"/>`;
+  // окна: тёмное стекло, вечером тёплый свет
+  const wins = long > .5 ? [[.75, d0 - .55], [d1 + .55, L - .75]] : [[d1 + .55, L - .7]];
+  wins.forEach(([a, c]) => {
+    const w = quad(Fi, a, .55, c, H - .6);
+    face += `<path d="${rpath(w, k * .2)}" fill="${g > 0 ? "url(#warm)" : "#1e1f22"}" opacity="${g > 0 ? .35 + .65 * g : det}"/>`;
+    face += shape(w, { fill: "none", stroke: HI, sw: 1, r: k * .2, draw: det });
+  });
+  s += face + (porch > .02 ? "</g>" : "");
+  // торец: вентиляционная решётка
+  for (let u = .7; u < Wd - .6; u += .22) s += line(E(u, .9), E(u, H - .9), LO, .8, "", det);
+  // крыша: сплошная сетка панелей
   if (sol > 0) {
-    const nx = Math.max(3, Math.round((L - 1) / 1.1)), ny = Math.max(2, Math.round((Wd - .6) / 1.1));
-    const ax = .5, aw = (L - 1) / nx, ay = .35, ah = (Wd - .7) / ny;
-    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
-      const f = hcl(sol * nx * ny - (i * ny + j)); if (f <= 0) continue;
-      s += shape(quad(T, ax + i * aw + .06, ay + j * ah + .06, ax + (i + 1) * aw - .06, ay + (j + 1) * ah - .06), { fill: "none", stroke: MID, sw: .7, r: 2, op: f });
-      const m = T(ax + (i + .5) * aw, ay + (j + .5) * ah);
-      s += `<circle cx="${f1(m[0])}" cy="${f1(m[1])}" r="1" fill="${MID}" opacity="${f}"/>`;
-    }
+    const m0 = .3, nx = Math.max(6, Math.round((L - 2 * m0) / .42)), ny = Math.max(4, Math.round((Wd - 2 * m0) / .42));
+    const aw = (L - 2 * m0) / nx, ah = (Wd - 2 * m0) / ny, shown = sol * (nx + ny);
+    s += shape(quad(T, m0, m0, L - m0, Wd - m0), { fill: "#141517", stroke: MID, sw: .8, r: k * .2, op: hcl(sol * 3) });
+    for (let i = 1; i < nx; i++) { const f = hcl(shown - i); if (f > 0) s += line(T(m0 + i * aw, m0), T(m0 + i * aw, Wd - m0), LO, .7, "", f); }
+    for (let j = 1; j < ny; j++) { const f = hcl(shown - nx - j); if (f > 0) s += line(T(m0, m0 + j * ah), T(L - m0, m0 + j * ah), LO, .7, "", f); }
   }
   return s;
 }
@@ -1056,12 +1059,11 @@ function frame(p) {
   if (st === 0) {
     const f = t * 3.999, i = Math.floor(f), m = MODELS[i], n = MODELS[Math.min(3, i + 1)];
     const tt = hease(hcl((f - i - .55) / .45));
-    L = hlerp(m.L, n.L, tt); Wd = hlerp(m.W, n.W, tt); const ver = hlerp(m.ver || 0, n.ver || 0, tt);
+    L = hlerp(m.L, n.L, tt); Wd = hlerp(m.W, n.W, tt); const porch = hlerp(m.porch || 0, n.porch || 0, tt);
     const cur = tt > .5 ? n : m; c1.textContent = cur.n; c2.textContent = cur.a;
     centre(24);
     s += dots(-2, 12, -2, 9, 1, 1);
-    if (ver > .05) s += veranda(0, Wd, L, ver, hcl(ver / 2));
-    s += house(0, 0, 0, L, Wd, { shadow: 1 });
+    s += house(0, 0, 0, L, Wd, { shadow: 1, porch });
   } else if (st === 1) {
     centre(21);
     s += dots(-3, 10, -3, 7, 1, 1);
