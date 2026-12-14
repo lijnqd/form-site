@@ -234,7 +234,7 @@ function setupPreloader() {
   let seen = false; try { seen = sessionStorage.getItem("form-pre") === "1"; } catch (e) {}
   if (reduced || seen) { pre.remove(); return; }
   try { sessionStorage.setItem("form-pre", "1"); } catch (e) {}
-  const cv = $("canvas", pre), num = $(".pre-num", pre), hero = $(".hero.hud");
+  const cv = $("canvas", pre), hero = $(".hero.hud");
   const gl = cv.getContext("webgl", { premultipliedAlpha: true, alpha: true, antialias: false, preserveDrawingBuffer: true });
   if (!gl) { pre.remove(); return; }
   window.__preOn = true;
@@ -254,13 +254,12 @@ function setupPreloader() {
   const place = () => { const r = hero ? hero.getBoundingClientRect() : { left: 0, top: 0, width: innerWidth, height: innerHeight };
     cv.style.left = (r.left + r.width / 2 - SIZE / 2) + "px"; cv.style.top = (r.top + r.height * (r.width < 700 ? .55 : .61) - SIZE / 2) + "px"; };
   place(); addEventListener("resize", place);
-  let loaded = false; (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => (loaded = true)); setTimeout(() => (loaded = true), 900); // шрифты не дольше 0,9 с
+  let loaded = false; (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => (loaded = true)); setTimeout(() => (loaded = true), 400); // шрифты не дольше 0,4 с
   let prog_ = 0, t0 = performance.now(), last = t0, done = false;
-  const MIN = 1.6; // капли успевают пробежать круг-другой
+  const MIN = .8; // капли успевают сделать полкруга
   const frame = now => {
     const dt = Math.min(.1, (now - last) / 1000), tt = (now - t0) / 1000; last = now;
     prog_ = Math.min(loaded ? 1 : .9, prog_ + dt / MIN);
-    num.textContent = String(Math.round(prog_ * 100)).padStart(3, "0");
     MB.solve(tt * 1.4, pos, rad, neck);
     gl.clear(gl.COLOR_BUFFER_BIT); gl.uniform2f(uRes, px, px); gl.uniform4fv(uBead, pos); gl.uniform2fv(uAxis, rad); gl.uniform1fv(uNeck, neck);
     gl.uniform4f(uColor, 243 / 255, 242 / 255, 240 / 255, 1); gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -272,7 +271,6 @@ function setupPreloader() {
       for (let y = 0; y < px; y++) for (let x = 0; x < px; x++) if (data[((px - 1 - y) * px + x) * 4 + 3] > 128) pts.push(r.left + (x + .5) / dpr, r.top + (y + .5) / dpr);
       window.__housePts = pts; window.__startHouse && window.__startHouse(pts);
       cv.style.transition = "opacity .25s linear"; cv.style.opacity = "0";
-      num.style.transition = "opacity .2s linear"; num.style.opacity = "0";
       pre.style.transition = "background-color .45s ease"; pre.style.backgroundColor = "rgba(11,12,13,0)";
       setTimeout(() => { pre.remove(); document.documentElement.classList.remove("pre-lock"); window.lenis && lenis.start(); dispatchEvent(new Event("resize")); }, 480);
       return;
@@ -455,19 +453,17 @@ function buildModel(M){
     out.push({p,n,kind});}
   return out;
 }
-// группы точек для «трекера»: замок, решётка на торце, окна, кусок солнечной крыши
-const GRP=(M,s)=>{const k=s.kind,x=s.p[0];if(k===2)return 1;if(k===4)return 2;if(k===6){const w=M.wins.findIndex(w=>x>=w[0]&&x<=w[1]);return w<0?0:3+w;}if(k===3&&Math.abs(x)<1.1)return 5;return 0;};
 // сразу строим только первую модель, остальные три — потом, в паузах, чтобы страница открывалась быстро
 const TG=MODELS.map((M,j)=>j?null:buildModel(M));
 /* ---------- knot (trefoil) the cloud flows along before it becomes the house ---------- */
 const knot=(t,o)=>{const x=Math.sin(t)+2*Math.sin(2*t),y=Math.cos(t)-2*Math.cos(2*t),z=-Math.sin(3*t);return [x*1.25+o[0],y*1.25+o[1],z*1.4+o[2]];};
 let P=TG[0].map((t,i)=>{const a=Math.random()*6.283,rr=Math.pow(Math.random(),.6)*.55;
   return {st:[(Math.random()*2-1)*9,(Math.random()*2-1)*5,(Math.random()*2-1)*4],t:Math.random()*6.283,sp:.08+Math.random()*.12,off:[Math.cos(a)*rr,Math.sin(a)*rr,(Math.random()-.5)*.5],
-    tg:[TG[0][i].p],nm:[TG[0][i].n],kd:[TG[0][i].kind],gr:[GRP(MODELS[0],TG[0][i])],red:Math.random()<.3,delay:Math.random()*.35,
+    tg:[TG[0][i].p],nm:[TG[0][i].n],kd:[TG[0][i].kind],red:Math.random()<.3,delay:Math.random()*.35,
     sw:[Math.random()*2-1,Math.random()*2-1,Math.random()*2-1],
     x:0,y:0,z:0,vx:0,vy:0,ph:Math.random()*6.283,s:.75+Math.random()*.7,ix:i};});
 /* ---------- timeline: knot → 01, then 01 → 02 → 03 → 04 → 01 … ---------- */
-const ensure=j=>{if(TG[j])return;const t=TG[j]=buildModel(MODELS[j]);for(let i=0;i<P.length;i++){const q=P[i],s=t[q.ix];q.tg[j]=s.p;q.nm[j]=s.n;q.kd[j]=s.kind;q.gr[j]=GRP(MODELS[j],s);}};
+const ensure=j=>{if(TG[j])return;const t=TG[j]=buildModel(MODELS[j]);for(let i=0;i<P.length;i++){const q=P[i],s=t[q.ix];q.tg[j]=s.p;q.nm[j]=s.n;q.kd[j]=s.kind;}};
 const idle=window.requestIdleCallback||(f=>setTimeout(f,200));
 const later=j=>{if(j>=MODELS.length)return;idle(()=>{ensure(j);later(j+1);},{timeout:3000});};
 const INTRO=0,ASM=1.3,MORPH=2;let cur=0,nxt=1,morphAt=-1,tNow=0,asmAt=window.__preOn?-1:0;if(asmAt===0)setTimeout(()=>later(1),(ASM+.3)*1000);
@@ -485,35 +481,6 @@ const goTo=i=>{ensure(i);if(morphAt>=0||asmAt<0||tNow<asmAt+ASM||i===cur)return;
 chips.forEach((b,i)=>b.addEventListener('click',()=>goTo(i)));
 const up=e=>{if(dragging&&e.type==='pointerup'&&Math.hypot(e.clientX-dragging.sx,e.clientY-dragging.sy)<6&&morphAt<0&&asmAt>=0&&tNow>asmAt+ASM){goTo((cur+1)%MODELS.length);}dragging=null;frame.classList.remove('drag');};frame.addEventListener('pointerup',up);frame.addEventListener('pointercancel',up);
 
-/* ---------- «трекер»: весь дом размыт, а рамки цепляются за детали (окна, замок, решётка, панели)
-   и показывают их резко, как линзы; курсор получает свою рамку. Рамки связаны линиями, подписи печатаются. */
-const blurCv=document.createElement('canvas');blurCv.className='hud-blur';blurCv.setAttribute('aria-hidden','true');cv.before(blurCv);const bctx=blurCv.getContext('2d');
-const svgNS='http://www.w3.org/2000/svg',hudSvg=document.createElementNS(svgNS,'svg');hudSvg.setAttribute('class','hud-track');hudSvg.setAttribute('aria-hidden','true');cv.after(hudSvg);
-const NAMES=L(['','замок','решётка','окно 01','окно 02','солнце','курсор'],['','lock','grille','window 01','window 02','solar','cursor']);
-const BX=[...Array(7)].map(()=>({x:0,y:0,w:0,h:0,on:0,t:0,seen:false}));
-const mn=new Float32Array(28);
-function track(act,solid,pi,dt){
-  const bw=Math.max(1,W>>2),bh=Math.max(1,H>>2);if(blurCv.width!==bw||blurCv.height!==bh){blurCv.width=bw;blurCv.height=bh;}
-  bctx.clearRect(0,0,bw,bh);bctx.drawImage(cv,0,0,bw,bh);
-  for(let g=0;g<7;g++){mn[g*4]=1e9;mn[g*4+1]=1e9;mn[g*4+2]=-1e9;mn[g*4+3]=-1e9;}
-  for(let i=0,j=0;j<pi;i++,j+=4){const g=P[i].gr[act]||0;if(!g)continue;const x=PX[j],y=PX[j+1],o=g*4;
-    if(x<mn[o])mn[o]=x;if(y<mn[o+1])mn[o+1]=y;if(x>mn[o+2])mn[o+2]=x;if(y>mn[o+3])mn[o+3]=y;}
-  const live=solid>.95;
-  for(let g=1;g<7;g++){const b=BX[g];let x0,y0,x1,y1,want;
-    if(g===6){want=mouse.x>-1e3;const s=60*DPR;x0=mouse.x-s;y0=mouse.y-s;x1=mouse.x+s;y1=mouse.y+s;}
-    else{const o=g*4;want=live&&mn[o]<1e8&&(mn[o+2]-mn[o])>4*DPR;const p=12*DPR;x0=mn[o]-p;y0=mn[o+1]-p;x1=mn[o+2]+p;y1=mn[o+3]+p;}
-    if(want){const k=b.on<.01?1:Math.min(1,dt*(g===6?14:7));b.x+=(x0-b.x)*k;b.y+=(y0-b.y)*k;b.w+=(x1-x0-b.w)*k;b.h+=(y1-y0-b.h)*k;}
-    b.on+=((want?1:0)-b.on)*Math.min(1,dt*6);if(want&&!b.seen){b.seen=true;b.t=0;}if(!want&&b.on<.02)b.seen=false;b.t+=dt;}
-  // резкие области: clip-path на чёткий холст
-  let d='',svg='';const pts=[],s=1/DPR;
-  for(let g=1;g<7;g++){const b=BX[g];if(b.on<.05)continue;const x=b.x*s,y=b.y*s,w=b.w*s,h=b.h*s;
-    d+=`M${x.toFixed(1)} ${y.toFixed(1)}h${w.toFixed(1)}v${h.toFixed(1)}h${(-w).toFixed(1)}Z`;
-    const op=b.on.toFixed(2),lab=g===6?'':`${NAMES[g]}  x ${String(Math.round(x+w/2)).padStart(4,'0')} y ${String(Math.round(y+h/2)).padStart(4,'0')}`,n=Math.min(lab.length,Math.floor(b.t*38));
-    svg+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" opacity="${op}"/><text x="${x.toFixed(1)}" y="${(y-6).toFixed(1)}" opacity="${op}">${lab.slice(0,n)}</text>`;
-    if(g!==6)pts.push([x+w/2,y+h/2,b.on]);}
-  pts.sort((a,b)=>a[0]-b[0]);for(let i=1;i<pts.length;i++){const a=pts[i-1],c=pts[i];svg+=`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${c[0].toFixed(1)}" y2="${c[1].toFixed(1)}" opacity="${(Math.min(a[2],c[2])*.6).toFixed(2)}"/>`;}
-  cv.style.clipPath=d?`path("${d}")`:'inset(50%)';hudSvg.innerHTML=svg;
-}
 const t0=performance.now();let last=t0;let lastRaw=t0,fa=16,fc=0,thin=0;
 function frameLoop(now){
   if(!onScreen){raf=0;return;}
@@ -573,7 +540,6 @@ function frameLoop(now){
     for(let oy=0;oy<n;oy++){const yy=iy+oy;if(yy<0||yy>=H)continue;const row=yy*W;for(let ox=0;ox<n;ox++){const xx=ix+ox;if(xx<0||xx>=W)continue;alpha[row+xx]+=v;}}}
   for(let i=0,L=alpha.length;i<L;i++){const a=alpha[i];px32[i]=a?((a>255?255:a)<<24|BASE)>>>0:0;}
   ctx.putImageData(img,0,0);
-  track(mode==='morph'?(u<.5?iA:iB):iA,solid,pi,dt);
   raf=requestAnimationFrame(frameLoop);
 }
 let onScreen=true,raf=requestAnimationFrame(frameLoop);
