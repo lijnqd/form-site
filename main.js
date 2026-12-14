@@ -257,86 +257,80 @@ function setupCursor() {
 }
 setupCursor();
 
-/* фон футера: поле из глифов (точки, плюсы, крестики, кольца, ромбы, квадраты) по упорядоченному dither 8×8.
-   Тёмный «туман» медленно дрейфует, а курсор оставляет светлый след из бусин, который расплывается и гаснет.
-   Порт компонента Glyph Trail для Framer, отрисовка в реальных пикселях экрана. */
-function setupGlyphTrail() {
+/* фон футера: топографическая карта. Рельеф — плавный шум (3 октавы), линии уровня строятся marching squares
+   и медленно перетекают. Под курсором рельеф мягко поднимается «холмом». Линии еле заметные, каждая пятая чуть ярче. */
+function setupContours() {
   const root = $(".foot");
   if (!root) return;
   const cv = document.createElement("canvas");
   cv.className = "foot-glyphs"; cv.setAttribute("aria-hidden", "true");
   root.prepend(cv);
   const ctx = cv.getContext("2d");
-  const B8 = [0,32,8,40,2,34,10,42,48,16,56,24,50,18,58,26,12,44,4,36,14,46,6,38,60,28,52,20,62,30,54,22,3,35,11,43,1,33,9,41,51,19,59,27,49,17,57,25,15,47,7,39,13,45,5,37,63,31,55,23,61,29,53,21].map(v => (v + .5) / 64);
-  const disc = r => (u, v) => u * u + v * v < r * r;
-  const ring = (r, w) => (u, v, t) => Math.abs(Math.sqrt(u * u + v * v) - r) < Math.max(w, t);
-  const plus = (len, w = 0) => (u, v, t) => { const h = Math.max(w, t); return (Math.abs(u) < h && Math.abs(v) < len) || (Math.abs(v) < h && Math.abs(u) < len); };
-  const cross = (len, w = 0) => (u, v, t) => { const h = Math.max(w, t) * 1.4; return Math.abs(u) < len && Math.abs(v) < len && (Math.abs(u - v) < h || Math.abs(u + v) < h); };
-  const diamond = r => (u, v) => Math.abs(u) + Math.abs(v) < r;
-  const square = r => (u, v) => Math.abs(u) < r && Math.abs(v) < r;
-  const INK_SET = [disc(.26), plus(.6), cross(.6), ring(.58, .12), diamond(.95), square(.8)];
-  const TRAIL_SET = [disc(.22), ring(.5, .12), disc(.6), disc(.85)];
-  const pack = (r, g, b) => ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
-  const BG = pack(20, 20, 20), INK = pack(48, 47, 45), TRAIL = pack(243, 242, 240);
-  const RADIUS = 50, STRENGTH = .75, DURATION = 1.6, SPREAD = .2, SPEED = 1;
-  let cell, inkMasks, trailMasks, cols = 0, rows = 0, W = 0, dpr = 1, dark, field, next, img, buf, time = 0;
-  const masks = (shapes, c) => { const t = 1.1 / c; return shapes.map(f => { const mk = new Uint8Array(c * c); for (let y = 0; y < c; y++) { const v = (y + .5) / c * 2 - 1; for (let x = 0; x < c; x++) mk[y * c + x] = f((x + .5) / c * 2 - 1, v, t) ? 1 : 0; } return mk; }); };
-  const sample = () => {
-    const h = Math.max(1, rows), s = 10 / cell; // фаза считается в css-пикселях, как в оригинале
-    for (let y = 0; y < rows; y++) { const py = y * 10; for (let x = 0; x < cols; x++) { const px = x * 10;
-      const d = .4 + .14 * Math.sin((px + py) * .006 + time * .3) + .1 * Math.sin((px * .4 - py) * .009 - time * .2) + .06 * Math.sin((px + py * 1.3) * .017 + time * .25) + y / h * .12;
-      dark[y * cols + x] = d < 0 ? 0 : d > 1 ? 1 : d; } }
-  };
-  const blit = (cx, cy, mk, col) => { let o = cy * cell * W + cx * cell, i = 0; for (let y = 0; y < cell; y++) { for (let x = 0; x < cell; x++) if (mk[i++]) buf[o + x] = col; o += W; } };
-  const draw = () => {
-    buf.fill(BG);
-    const nI = inkMasks.length, nT = trailMasks.length;
-    for (let y = 0; y < rows; y++) { const r1 = (y & 7) * 8, r2 = ((y + 1) & 7) * 8, base = y * cols;
-      for (let x = 0; x < cols; x++) { const i = base + x, f = field[i];
-        if (f > 0) { const tl = Math.min(nT, Math.floor(Math.min(1, f) * nT + B8[r2 + ((x + 4) & 7)] - .25)); if (tl > 0) { blit(x, y, trailMasks[tl - 1], TRAIL); continue; } }
-        const il = Math.min(nI, Math.floor(dark[i] * nI + B8[r1 + (x & 7)])); if (il > 0) blit(x, y, inkMasks[il - 1], INK); } }
-    ctx.putImageData(img, 0, 0);
-  };
+  // 3D value noise с квинтической интерполяцией
+  const P = new Uint8Array(512); { const p = [...Array(256).keys()]; let sd = 7; for (let i = 255; i > 0; i--) { sd = (sd * 16807) % 2147483647; const j = sd % (i + 1); [p[i], p[j]] = [p[j], p[i]]; } for (let i = 0; i < 512; i++) P[i] = p[i & 255]; }
+  const fade = t => t * t * t * (t * (t * 6 - 15) + 10), lerp = (a, b, t) => a + (b - a) * t;
+  const h = (x, y, z) => P[P[P[x & 255] + (y & 255)] + (z & 255)] / 255;
+  const noise = (x, y, z) => { const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), u = fade(x - X), v = fade(y - Y), w = fade(z - Z);
+    return lerp(lerp(lerp(h(X, Y, Z), h(X + 1, Y, Z), u), lerp(h(X, Y + 1, Z), h(X + 1, Y + 1, Z), u), v),
+                lerp(lerp(h(X, Y, Z + 1), h(X + 1, Y, Z + 1), u), lerp(h(X, Y + 1, Z + 1), h(X + 1, Y + 1, Z + 1), u), v), w); };
+  const STEP = 8, LEVELS = 16, SC = .0042;
+  let w = 0, hgt = 0, cols = 0, rows = 0, f = null, dpr = 1, t = 0, mx = -1e4, my = -1e4, sx = -1e4, sy = -1e4, lift = 0;
   const resize = () => {
-    dpr = Math.min(2, window.devicePixelRatio || 1); cell = Math.round(10 * dpr);
-    const w = root.offsetWidth, h = root.offsetHeight, nc = Math.ceil(w / 10), nr = Math.ceil(h / 10);
-    if (nc === cols && nr === rows && img) return;
-    cols = nc; rows = nr; W = cols * cell;
-    cv.width = W; cv.height = rows * cell; cv.style.width = cols * 10 + "px"; cv.style.height = rows * 10 + "px";
-    inkMasks = masks(INK_SET, cell); trailMasks = masks(TRAIL_SET, cell);
-    dark = new Float32Array(cols * rows); field = new Float32Array(cols * rows); next = new Float32Array(cols * rows);
-    img = ctx.createImageData(W, rows * cell); buf = new Uint32Array(img.data.buffer);
-    sample(); draw();
+    dpr = Math.min(2, window.devicePixelRatio || 1); w = root.offsetWidth; hgt = root.offsetHeight;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr); cv.style.width = w + "px"; cv.style.height = hgt + "px";
+    cols = Math.ceil(w / STEP) + 1; rows = Math.ceil(hgt / STEP) + 1; f = new Float32Array(cols * rows);
+    draw();
+  };
+  const field = () => {
+    const R2 = 140 * 140;
+    for (let j = 0; j < rows; j++) { const y = j * STEP;
+      for (let i = 0; i < cols; i++) { const x = i * STEP;
+        // лёгкое искривление пространства, чтобы линии не были «пятнами»
+        const wx = x * SC + .6 * noise(x * SC * .5, y * SC * .5, t * .5 + 10), wy = y * SC + .6 * noise(x * SC * .5 + 5, y * SC * .5, t * .5 + 20);
+        let v = noise(wx, wy, t) * .62 + noise(wx * 2.1, wy * 2.1, t * 1.3 + 3) * .27 + noise(wx * 4.3, wy * 4.3, t * 1.7 + 7) * .11;
+        if (lift > .001) { const d2 = (x - sx) ** 2 + (y - sy) ** 2; if (d2 < R2 * 4) v += .16 * lift * Math.exp(-d2 / R2); }
+        f[j * cols + i] = v; } }
+  };
+  const draw = () => {
+    if (!f) return;
+    field();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, hgt);
+    ctx.lineWidth = 1; ctx.lineJoin = "round";
+    for (let k = 1; k < LEVELS; k++) {
+      const lv = .22 + k / LEVELS * .56, major = k % 5 === 0;
+      ctx.strokeStyle = major ? "rgba(243,242,240,.11)" : "rgba(243,242,240,.05)";
+      ctx.beginPath();
+      for (let j = 0; j < rows - 1; j++) for (let i = 0; i < cols - 1; i++) {
+        const a = f[j * cols + i], b = f[j * cols + i + 1], c = f[(j + 1) * cols + i + 1], d = f[(j + 1) * cols + i];
+        const idx = (a > lv) | ((b > lv) << 1) | ((c > lv) << 2) | ((d > lv) << 3);
+        if (idx === 0 || idx === 15) continue;
+        const x = i * STEP, y = j * STEP;
+        const T = [x + STEP * (lv - a) / (b - a), y], Rr = [x + STEP, y + STEP * (lv - b) / (c - b)], B = [x + STEP * (lv - d) / (c - d), y + STEP], L = [x, y + STEP * (lv - a) / (d - a)];
+        const seg = (p, q) => { ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); };
+        switch (idx) { case 1: case 14: seg(L, T); break; case 2: case 13: seg(T, Rr); break; case 3: case 12: seg(L, Rr); break; case 4: case 11: seg(Rr, B); break;
+          case 5: seg(L, T); seg(Rr, B); break; case 6: case 9: seg(T, B); break; case 7: case 8: seg(L, B); break; case 10: seg(T, Rr); seg(L, B); break; }
+      }
+      ctx.stroke();
+    }
   };
   resize(); new ResizeObserver(resize).observe(root);
   if (reduced) return;
-  let px = null, py = null, qx = null, qy = null, alive = false, on = false, raf = 0, last = 0;
-  addEventListener("pointermove", e => { if (e.pointerType !== "mouse") return; const r = root.getBoundingClientRect(); qx = (e.clientX - r.left) / 10; qy = (e.clientY - r.top) / 10; }, { passive: true });
-  root.addEventListener("pointerleave", () => { px = py = qx = qy = null; });
-  const stamp = (x, y, r, s) => { const r2 = r * r, x0 = Math.max(0, Math.floor(x - r)), x1 = Math.min(cols - 1, Math.ceil(x + r)), y0 = Math.max(0, Math.floor(y - r)), y1 = Math.min(rows - 1, Math.ceil(y + r));
-    for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) { const d = ((xx - x) ** 2 + (yy - y) ** 2) / r2; if (d >= 1) continue; const v = s * (1 - d) * (1 - d), i = yy * cols + xx; if (v > field[i]) field[i] = v; } };
+  root.addEventListener("pointermove", e => { if (e.pointerType !== "mouse") return; const r = root.getBoundingClientRect(); mx = e.clientX - r.left; my = e.clientY - r.top; if (sx < -1e3) { sx = mx; sy = my; } }, { passive: true });
+  root.addEventListener("pointerleave", () => { mx = my = -1e4; });
+  let on = false, raf = 0, last = 0, acc = 0;
   const tick = now => {
     if (!on) { raf = 0; return; }
     raf = requestAnimationFrame(tick);
-    const dt = Math.min(.05, (now - (last || now)) / 1000); last = now;
-    const rad = RADIUS / 10;
-    if (qx !== null) {
-      if (px === null) stamp(qx, qy, rad, STRENGTH);
-      else if (qx !== px || qy !== py) { const dx = qx - px, dy = qy - py, n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / (rad * .3))); for (let s = 1; s <= n; s++) stamp(px + dx * s / n, py + dy * s / n, rad, STRENGTH); alive = true; }
-      px = qx; py = qy;
-    }
-    if (alive) {
-      const decay = Math.pow(.03, dt / DURATION), s = Math.min(1, SPREAD * dt * 30); let max = 0;
-      for (let y = 0; y < rows; y++) { const up = y > 0 ? -cols : 0, dn = y < rows - 1 ? cols : 0;
-        for (let x = 0; x < cols; x++) { const i = y * cols + x, c = field[i], l = x > 0 ? field[i - 1] : c, r = x < cols - 1 ? field[i + 1] : c;
-          const v = (c + ((l + r + field[i + up] + field[i + dn]) * .25 - c) * s) * decay; next[i] = v; if (v > max) max = v; } }
-      const t = field; field = next; next = t; if (max < .004) { field.fill(0); alive = false; }
-    }
-    time += dt * SPEED; sample(); draw();
+    const dt = Math.min(.05, (now - (last || now)) / 1000); last = now; acc += dt;
+    if (acc < 1 / 30) return; // 30 кадров в секунду достаточно для медленного рельефа
+    t += acc * .05;
+    const inside = mx > -1e3; lift += ((inside ? 1 : 0) - lift) * Math.min(1, acc * 3);
+    if (inside) { sx += (mx - sx) * Math.min(1, acc * 6); sy += (my - sy) * Math.min(1, acc * 6); }
+    acc = 0; draw();
   };
   new IntersectionObserver(es => { on = es[0].isIntersecting; if (on && !raf) { last = 0; raf = requestAnimationFrame(tick); } }).observe(root);
 }
-setupGlyphTrail();
+setupContours();
 
 /* размытие у верхнего края экрана, под хедером: контент, уходя наверх, плавно расплывается.
    Четыре слоя backdrop-filter с нарастающим блюром, каждый проявляется маской чуть ниже предыдущего */
