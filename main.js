@@ -254,7 +254,7 @@ function setupPreloader() {
   const place = () => { const r = hero ? hero.getBoundingClientRect() : { left: 0, top: 0, width: innerWidth, height: innerHeight };
     cv.style.left = (r.left + r.width / 2 - SIZE / 2) + "px"; cv.style.top = (r.top + r.height * (r.width < 700 ? .55 : .61) - SIZE / 2) + "px"; };
   place(); addEventListener("resize", place);
-  let loaded = false; (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => (loaded = true));
+  let loaded = false; (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => (loaded = true)); setTimeout(() => (loaded = true), 900); // шрифты не дольше 0,9 с
   let prog_ = 0, t0 = performance.now(), last = t0, done = false;
   const MIN = 1.6; // капли успевают пробежать круг-другой
   const frame = now => {
@@ -416,15 +416,16 @@ const MODELS=[
  {name:'førm 04',L:10, porch:true, door:[-.5,.5],   wins:[[-4.1,-1.4],[1.4,4.1]]},
 ];
 function buildModel(M){
-  const hx=M.L/2,hy=1.5,hz=1.75,R=.55,zf=M.porch?hz-1:hz, Y0=-1.05,Y1=1.05;
-  const rounded=(x,y,z)=>{const qx=clampv(x,-hx+R,hx-R),qy=clampv(y,-hy+R,hy-R),qz=clampv(z,-hz+R,hz-R);
+  // у моделей с нишей корпус продлевается вперёд на 1 (ниша добавляется к дому), сам фасад остаётся на месте
+  const hx=M.L/2,hy=1.5,hz=1.75,R=.55,zF=M.porch?hz+1:hz,zf=hz,hd=(hz+zF)/2,zc=(zF-hz)/2, Y0=-1.05,Y1=1.05;
+  const rounded=(x,y,z)=>{const qx=clampv(x,-hx+R,hx-R),qy=clampv(y,-hy+R,hy-R),qz=clampv(z,-hz+R,zF-R);
     let nx=x-qx,ny=y-qy,nz=z-qz;const l=Math.hypot(nx,ny,nz)||1;return [qx+nx/l*R,qy+ny/l*R,qz+nz/l*R,nx/l,ny/l,nz/l];};
-  const faces=[[4*hx*hy,'z+'],[4*hx*hy,'z-'],[4*hx*hz,'y+'],[4*hx*hz,'y-'],[4*hz*hy,'x+'],[4*hz*hy,'x-']];
+  const faces=[[4*hx*hy,'z+'],[4*hx*hy,'z-'],[4*hx*hd,'y+'],[4*hx*hd,'y-'],[4*hd*hy,'x+'],[4*hd*hy,'x-']];
   const tot=faces.reduce((s,f)=>s+f[0],0);
   const BW=[-hx+.75,-hx+1.35,-1.1,1.0];  // tall narrow back window near the service end
   const shell=()=>{for(;;){let r=Math.random()*tot,f;for(f of faces){if((r-=f[0])<=0)break;}
     const u=Math.random()*2-1,v=Math.random()*2-1;let p;
-    switch(f[1]){case 'z+':p=[u*hx,v*hy,hz];break;case 'z-':p=[u*hx,v*hy,-hz];break;case 'y+':p=[u*hx,hy,v*hz];break;case 'y-':p=[u*hx,-hy,v*hz];break;case 'x+':p=[hx,v*hy,u*hz];break;default:p=[-hx,v*hy,u*hz];}
+    switch(f[1]){case 'z+':p=[u*hx,v*hy,zF];break;case 'z-':p=[u*hx,v*hy,-hz];break;case 'y+':p=[u*hx,hy,zc+v*hd];break;case 'y-':p=[u*hx,-hy,zc+v*hd];break;case 'x+':p=[hx,v*hy,zc+u*hd];break;default:p=[-hx,v*hy,zc+u*hd];}
     if(f[1]==='z+'&&(M.porch||inOpen(p[0],p[1])))continue;
     if(f[1]==='z-'&&p[0]>BW[0]&&p[0]<BW[1]&&p[1]>BW[2]&&p[1]<BW[3])continue; return rounded(...p);}};
   const inOpen=(x,y)=>M.wins.some(w=>{if(!(x>w[0]&&x<w[1]&&y>Y0&&y<Y1))return false;const r=.28,cx=clampv(x,w[0]+r,w[1]-r),cy=clampv(y,Y0+r,Y1-r);return Math.hypot(x-cx,y-cy)<r;});
@@ -438,15 +439,15 @@ function buildModel(M){
     if(k<.13){const w=M.wins[i%M.wins.length],[x,y]=edge(w[0],w[1],Y0,Y1);p=[x,y,zf+.02];kind=1;}
     else if(k<.19){const [x,y]=edge(M.door[0],M.door[1],-1.25,1.05,.22);p=[x,y,zf+.02];kind=1;}
     else if(k<.21){const a=Math.random()*6.283;p=[dc+Math.cos(a)*.2,-.1+Math.sin(a)*.2,zf+.03];kind=2;}
-    else if(k<.30){const cols=Math.round(M.L/.5);if(Math.random()<.5)p=[-hx+.45+Math.floor(Math.random()*cols)*((2*hx-.9)/(cols-1)),hy+.03,(Math.random()*2-1)*(hz-.3)];
-      else p=[(Math.random()*2-1)*(hx-.45),hy+.03,-1.35+Math.floor(Math.random()*7)*.45];kind=3;}
+    else if(k<.30){const cols=Math.round(M.L/.5);if(Math.random()<.5)p=[-hx+.45+Math.floor(Math.random()*cols)*((2*hx-.9)/(cols-1)),hy+.03,zc+(Math.random()*2-1)*(hd-.3)];
+      else{const rows=Math.round((2*hd-.6)/.45)+1;p=[(Math.random()*2-1)*(hx-.45),hy+.03,-hz+.3+Math.floor(Math.random()*rows)*((2*hd-.6)/(rows-1))];}kind=3;}
     else if(k<.335){const z0=Math.random()<.5?-.6:.06,[zz,y]=edge(z0,z0+.54,-1.12,1.12,.12);p=[-hx-.02,y,zz];kind=4;}   // two service doors on the end wall
     else if(k<.35){const z0=Math.random()<.5?-.6:.06,row=Math.floor(Math.random()*6),yy=[.92,.82,.72,-.72,-.82,-.92][row];p=[-hx-.02,yy,z0+.06+Math.random()*.42];kind=4;}  // 3-slot grilles top and bottom
     else if(k<.37){const [x,y]=edge(BW[0],BW[1],BW[2],BW[3],.2);p=[x,y,-hz-.02];kind=5;}                    // back window
     else if(k<.43){const w=M.wins[i%M.wins.length];let x,y;do{x=w[0]+Math.random()*(w[1]-w[0]);y=Y0+Math.random()*(Y1-Y0);}while(!inOpen(x,y));p=[x,y,zf];kind=6;}  // tinted glass
-    else if(M.porch&&k<.50){const [x,y]=edge(-hx+.08,hx-.08,-hy+.08,hy-.08,.5);p=[x,y,hz];kind=1;}             // porch frame rim
+    else if(M.porch&&k<.50){const [x,y]=edge(-hx+.08,hx-.08,-hy+.08,hy-.08,.5);p=[x,y,zF];kind=1;}             // porch frame rim
     else if(M.porch&&k<.62){let x,y;do{x=(Math.random()*2-1)*(hx-.3);y=(Math.random()*2-1)*(hy-.3);}while(inOpen(x,y));p=[x,y,zf];} // recessed front wall
-    else if(M.porch&&k<.67){p=[(Math.random()*2-1)*(hx-.3),-hy+.3,zf+Math.random()*(hz-zf)];}              // porch floor
+    else if(M.porch&&k<.67){p=[(Math.random()*2-1)*(hx-.3),-hy+.3,zf+Math.random()*(zF-zf)];}              // porch floor
     let n=[0,0,1];
     if(kind===3)n=[0,1,0];else if(kind===4)n=[-1,0,0];else if(kind===5)n=[0,0,-1];
     else if(M.porch&&k>=.62&&k<.67)n=[0,1,0];
@@ -964,11 +965,13 @@ let clipN = 0;
 function house(x0, y0, z0, L, Wd, o = {}) {
   const b = o.build ?? 1, det = o.detail ?? 1, sol = o.solar ?? 1, g = o.glow ?? 0, porch = o.porch ?? 0, long = hcl((L - 7) / 2.5);
   let s = "";
-  if (o.shadow) { const c = P(x0 + L / 2, y0 + Wd / 2, 0); s += `<ellipse cx="${f1(c[0])}" cy="${f1(c[1] + 6)}" rx="${f1((L + Wd) * C * k * .5)}" ry="${f1((L + Wd) * .25 * k * .5)}" fill="#000" opacity="${.35 * o.shadow}"/>`; }
-  s += box(x0, y0, z0, L, Wd, H, { draw: b, sw: 1.2, r: k * .5 });
+  if (o.shadow) { const c = P(x0 + L / 2, y0 + (Wd + porch) / 2, 0); s += `<ellipse cx="${f1(c[0])}" cy="${f1(c[1] + 6)}" rx="${f1((L + Wd) * C * k * .5)}" ry="${f1((L + Wd) * .25 * k * .5)}" fill="#000" opacity="${.35 * o.shadow}"/>`; }
+  // ниша добавляется к дому: корпус продлевается вперёд на dp, стена с окнами остаётся на прежнем месте
+  const dp = porch * 1, Wo = Wd + dp;
+  s += box(x0, y0, z0, L, Wo, H, { draw: b, sw: 1.2, r: k * .5 });
   if (det <= 0) return s;
-  const F = (u, v) => P(x0 + u, y0 + Wd, z0 + v);                       // плоскость фасада
-  const dp = porch * .8, Fi = (u, v) => P(x0 + u, y0 + Wd - dp, z0 + v); // утопленный фасад
+  const F = (u, v) => P(x0 + u, y0 + Wo, z0 + v);                       // передний край корпуса
+  const Fi = (u, v) => P(x0 + u, y0 + Wd, z0 + v);                      // стена с окнами и дверью
   const E = (u, v) => P(x0 + L, y0 + u, z0 + v), T = (u, v) => P(x0 + u, y0 + v, z0 + H);
   let face = "";
   if (porch > .02) {
@@ -995,12 +998,13 @@ function house(x0, y0, z0, L, Wd, o = {}) {
   s += face + (porch > .02 ? "</g>" : "");
   // торец: вентиляционная решётка
   for (let u = .7; u < Wd - .6; u += .22) s += line(E(u, .9), E(u, H - .9), LO, .8, "", det);
+  const Wr = Wo;
   // крыша: сплошная сетка панелей
   if (sol > 0) {
-    const m0 = .3, nx = Math.max(6, Math.round((L - 2 * m0) / .42)), ny = Math.max(4, Math.round((Wd - 2 * m0) / .42));
-    const aw = (L - 2 * m0) / nx, ah = (Wd - 2 * m0) / ny, shown = sol * (nx + ny);
-    s += shape(quad(T, m0, m0, L - m0, Wd - m0), { fill: "#141517", stroke: MID, sw: .8, r: k * .2, op: hcl(sol * 3) });
-    for (let i = 1; i < nx; i++) { const f = hcl(shown - i); if (f > 0) s += line(T(m0 + i * aw, m0), T(m0 + i * aw, Wd - m0), LO, .7, "", f); }
+    const m0 = .3, nx = Math.max(6, Math.round((L - 2 * m0) / .42)), ny = Math.max(4, Math.round((Wr - 2 * m0) / .42));
+    const aw = (L - 2 * m0) / nx, ah = (Wr - 2 * m0) / ny, shown = sol * (nx + ny);
+    s += shape(quad(T, m0, m0, L - m0, Wr - m0), { fill: "#141517", stroke: MID, sw: .8, r: k * .2, op: hcl(sol * 3) });
+    for (let i = 1; i < nx; i++) { const f = hcl(shown - i); if (f > 0) s += line(T(m0 + i * aw, m0), T(m0 + i * aw, Wr - m0), LO, .7, "", f); }
     for (let j = 1; j < ny; j++) { const f = hcl(shown - nx - j); if (f > 0) s += line(T(m0, m0 + j * ah), T(L - m0, m0 + j * ah), LO, .7, "", f); }
   }
   return s;
@@ -1258,7 +1262,8 @@ function setupWho() {
   const pin = $(".who-pin", scene), grid = $(".who-grid", scene), items = $$(".wi", scene), imgs = $$(".who-img img", scene), tabs = $$(".who-tabs button", scene);
   if (!grid || !items.length) return;
   // все фото декодируем заранее, чтобы на смене не было рывка
-  imgs.forEach(im => { im.loading = "eager"; im.decode && im.decode().catch(() => {}); });
+  // фото грузим заранее, но только когда блок уже близко, а не вместе с первым экраном
+  new IntersectionObserver((es, io) => { if (!es[0].isIntersecting) return; io.disconnect(); imgs.forEach(im => { im.loading = "eager"; im.decode && im.decode().catch(() => {}); }); }, { rootMargin: "800px 0px" }).observe(scene);
   const n = items.length, EASE = "cubic-bezier(.7,0,.2,1)";
   let cur = 0, z = 1;
   const slide = (el, from, to, o = {}) => { el.getAnimations().forEach(a => a.cancel()); el.style.transform = to; return reduced ? null : el.animate([{ transform: from }, { transform: to }], { duration: 800, easing: EASE, ...o }); };
