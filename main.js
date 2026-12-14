@@ -257,6 +257,87 @@ function setupCursor() {
 }
 setupCursor();
 
+/* фон футера: поле из глифов (точки, плюсы, крестики, кольца, ромбы, квадраты) по упорядоченному dither 8×8.
+   Тёмный «туман» медленно дрейфует, а курсор оставляет светлый след из бусин, который расплывается и гаснет.
+   Порт компонента Glyph Trail для Framer, отрисовка в реальных пикселях экрана. */
+function setupGlyphTrail() {
+  const root = $(".foot");
+  if (!root) return;
+  const cv = document.createElement("canvas");
+  cv.className = "foot-glyphs"; cv.setAttribute("aria-hidden", "true");
+  root.prepend(cv);
+  const ctx = cv.getContext("2d");
+  const B8 = [0,32,8,40,2,34,10,42,48,16,56,24,50,18,58,26,12,44,4,36,14,46,6,38,60,28,52,20,62,30,54,22,3,35,11,43,1,33,9,41,51,19,59,27,49,17,57,25,15,47,7,39,13,45,5,37,63,31,55,23,61,29,53,21].map(v => (v + .5) / 64);
+  const disc = r => (u, v) => u * u + v * v < r * r;
+  const ring = (r, w) => (u, v, t) => Math.abs(Math.sqrt(u * u + v * v) - r) < Math.max(w, t);
+  const plus = (len, w = 0) => (u, v, t) => { const h = Math.max(w, t); return (Math.abs(u) < h && Math.abs(v) < len) || (Math.abs(v) < h && Math.abs(u) < len); };
+  const cross = (len, w = 0) => (u, v, t) => { const h = Math.max(w, t) * 1.4; return Math.abs(u) < len && Math.abs(v) < len && (Math.abs(u - v) < h || Math.abs(u + v) < h); };
+  const diamond = r => (u, v) => Math.abs(u) + Math.abs(v) < r;
+  const square = r => (u, v) => Math.abs(u) < r && Math.abs(v) < r;
+  const INK_SET = [disc(.26), plus(.6), cross(.6), ring(.58, .12), diamond(.95), square(.8)];
+  const TRAIL_SET = [disc(.22), ring(.5, .12), disc(.6), disc(.85)];
+  const pack = (r, g, b) => ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
+  const BG = pack(20, 20, 20), INK = pack(48, 47, 45), TRAIL = pack(243, 242, 240);
+  const RADIUS = 50, STRENGTH = .75, DURATION = 1.6, SPREAD = .2, SPEED = 1;
+  let cell, inkMasks, trailMasks, cols = 0, rows = 0, W = 0, dpr = 1, dark, field, next, img, buf, time = 0;
+  const masks = (shapes, c) => { const t = 1.1 / c; return shapes.map(f => { const mk = new Uint8Array(c * c); for (let y = 0; y < c; y++) { const v = (y + .5) / c * 2 - 1; for (let x = 0; x < c; x++) mk[y * c + x] = f((x + .5) / c * 2 - 1, v, t) ? 1 : 0; } return mk; }); };
+  const sample = () => {
+    const h = Math.max(1, rows), s = 10 / cell; // фаза считается в css-пикселях, как в оригинале
+    for (let y = 0; y < rows; y++) { const py = y * 10; for (let x = 0; x < cols; x++) { const px = x * 10;
+      const d = .4 + .14 * Math.sin((px + py) * .006 + time * .3) + .1 * Math.sin((px * .4 - py) * .009 - time * .2) + .06 * Math.sin((px + py * 1.3) * .017 + time * .25) + y / h * .12;
+      dark[y * cols + x] = d < 0 ? 0 : d > 1 ? 1 : d; } }
+  };
+  const blit = (cx, cy, mk, col) => { let o = cy * cell * W + cx * cell, i = 0; for (let y = 0; y < cell; y++) { for (let x = 0; x < cell; x++) if (mk[i++]) buf[o + x] = col; o += W; } };
+  const draw = () => {
+    buf.fill(BG);
+    const nI = inkMasks.length, nT = trailMasks.length;
+    for (let y = 0; y < rows; y++) { const r1 = (y & 7) * 8, r2 = ((y + 1) & 7) * 8, base = y * cols;
+      for (let x = 0; x < cols; x++) { const i = base + x, f = field[i];
+        if (f > 0) { const tl = Math.min(nT, Math.floor(Math.min(1, f) * nT + B8[r2 + ((x + 4) & 7)] - .25)); if (tl > 0) { blit(x, y, trailMasks[tl - 1], TRAIL); continue; } }
+        const il = Math.min(nI, Math.floor(dark[i] * nI + B8[r1 + (x & 7)])); if (il > 0) blit(x, y, inkMasks[il - 1], INK); } }
+    ctx.putImageData(img, 0, 0);
+  };
+  const resize = () => {
+    dpr = Math.min(2, window.devicePixelRatio || 1); cell = Math.round(10 * dpr);
+    const w = root.offsetWidth, h = root.offsetHeight, nc = Math.ceil(w / 10), nr = Math.ceil(h / 10);
+    if (nc === cols && nr === rows && img) return;
+    cols = nc; rows = nr; W = cols * cell;
+    cv.width = W; cv.height = rows * cell; cv.style.width = cols * 10 + "px"; cv.style.height = rows * 10 + "px";
+    inkMasks = masks(INK_SET, cell); trailMasks = masks(TRAIL_SET, cell);
+    dark = new Float32Array(cols * rows); field = new Float32Array(cols * rows); next = new Float32Array(cols * rows);
+    img = ctx.createImageData(W, rows * cell); buf = new Uint32Array(img.data.buffer);
+    sample(); draw();
+  };
+  resize(); new ResizeObserver(resize).observe(root);
+  if (reduced) return;
+  let px = null, py = null, qx = null, qy = null, alive = false, on = false, raf = 0, last = 0;
+  addEventListener("pointermove", e => { if (e.pointerType !== "mouse") return; const r = root.getBoundingClientRect(); qx = (e.clientX - r.left) / 10; qy = (e.clientY - r.top) / 10; }, { passive: true });
+  root.addEventListener("pointerleave", () => { px = py = qx = qy = null; });
+  const stamp = (x, y, r, s) => { const r2 = r * r, x0 = Math.max(0, Math.floor(x - r)), x1 = Math.min(cols - 1, Math.ceil(x + r)), y0 = Math.max(0, Math.floor(y - r)), y1 = Math.min(rows - 1, Math.ceil(y + r));
+    for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) { const d = ((xx - x) ** 2 + (yy - y) ** 2) / r2; if (d >= 1) continue; const v = s * (1 - d) * (1 - d), i = yy * cols + xx; if (v > field[i]) field[i] = v; } };
+  const tick = now => {
+    if (!on) { raf = 0; return; }
+    raf = requestAnimationFrame(tick);
+    const dt = Math.min(.05, (now - (last || now)) / 1000); last = now;
+    const rad = RADIUS / 10;
+    if (qx !== null) {
+      if (px === null) stamp(qx, qy, rad, STRENGTH);
+      else if (qx !== px || qy !== py) { const dx = qx - px, dy = qy - py, n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / (rad * .3))); for (let s = 1; s <= n; s++) stamp(px + dx * s / n, py + dy * s / n, rad, STRENGTH); alive = true; }
+      px = qx; py = qy;
+    }
+    if (alive) {
+      const decay = Math.pow(.03, dt / DURATION), s = Math.min(1, SPREAD * dt * 30); let max = 0;
+      for (let y = 0; y < rows; y++) { const up = y > 0 ? -cols : 0, dn = y < rows - 1 ? cols : 0;
+        for (let x = 0; x < cols; x++) { const i = y * cols + x, c = field[i], l = x > 0 ? field[i - 1] : c, r = x < cols - 1 ? field[i + 1] : c;
+          const v = (c + ((l + r + field[i + up] + field[i + dn]) * .25 - c) * s) * decay; next[i] = v; if (v > max) max = v; } }
+      const t = field; field = next; next = t; if (max < .004) { field.fill(0); alive = false; }
+    }
+    time += dt * SPEED; sample(); draw();
+  };
+  new IntersectionObserver(es => { on = es[0].isIntersecting; if (on && !raf) { last = 0; raf = requestAnimationFrame(tick); } }).observe(root);
+}
+setupGlyphTrail();
+
 /* размытие у верхнего края экрана, под хедером: контент, уходя наверх, плавно расплывается.
    Четыре слоя backdrop-filter с нарастающим блюром, каждый проявляется маской чуть ниже предыдущего */
 (function setupEdgeBlur() {
