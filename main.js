@@ -19,19 +19,19 @@ const MODELS = {
   "22": {
     name: "førm 22", price: usd(60000), area: m2("22,7"), size: metres("6,5 × 3,5 × 3"), areaFull: about("22,7"), desc: DESC,
     rooms: ROOMS,
-    img: "module-22.webp", plan: "plan-22.webp", dims: { w: metres("6,5"), h: [[metres("3,5"), 3.5]] },
+    img: "module-22.webp", hero: "hero-22.webp", heroAR: "1416/625", plan: "plan2-22.webp", planW: 550, inter: ["int-living.webp", "int-bath.webp"], dims: { w: metres("6,5"), h: [[metres("3,5"), 3.5]] },
     zones: ["bed", "kitchen", "bath", "living"]
   },
   "35": {
     name: "førm 35", price: usd(66000), area: m2("35,75"), size: metres("6,5 × 5,5 × 3"), areaFull: about("35,75"), desc: VERANDA_DESC,
     rooms: [...ROOMS, VERANDA],
-    img: "module-35.webp", plan: "plan-35.webp", dims: { w: metres("6,5"), h: [[metres("3,5"), 3.5], [metres("2"), 2]] },
+    img: "module-35.webp", hero: "hero-35.webp", heroAR: "1416/574", plan: "plan2-35.webp", planW: 539, inter: ["int-living.webp", "int-bath.webp"], dims: { w: metres("6,5"), h: [[metres("3,5"), 3.5], [metres("2"), 2]] },
     zones: ["bed", "kitchen", "bath", "living", "veranda"]
   },
   "36": {
     name: "førm 36", price: usd(66000), area: m2("36"), size: metres("10 × 3,5 × 3"), areaFull: about("36"), desc: DESC,
     rooms: ROOMS,
-    img: "module-36.webp", plan: "plan-36.webp", dims: { w: metres("10"), h: [[metres("3,5"), 3.5]] },
+    img: "module-36.webp", hero: "hero-36.webp", heroAR: "1416/661", plan: "plan2-36.webp", planW: 525, inter: ["int-living.webp", "int-bath.webp", "int-bed.webp"], dims: { w: metres("10"), h: [[metres("3,5"), 3.5]] },
     zones: ["bed", "kitchen", "bath", "living"]
   },
   "55": {
@@ -39,7 +39,7 @@ const MODELS = {
     desc: L("Самый большой модуль, с открытой верандой. Встроенная солнечная электростанция, умные системы безопасности и адаптивный нейромодуль.",
       "Our largest module, with an open veranda. Built-in solar power station, smart security systems and an adaptive neuro-module."),
     rooms: [...ROOMS, VERANDA],
-    img: "module-55.webp", plan: "plan-55.webp", dims: { w: metres("10"), h: [[metres("3,5"), 3.5], [metres("2"), 2]] },
+    img: "module-55.webp", hero: "hero-55.webp", heroAR: "1416/700", plan: "plan-55.webp", planW: 550, inter: ["int-living.webp", "int-bath.webp", "int-bed.webp"], dims: { w: metres("10"), h: [[metres("3,5"), 3.5], [metres("2"), 2]] },
     zones: ["bed", "kitchen", "bath", "living", "veranda"]
   }
 };
@@ -81,7 +81,7 @@ if (window.Lenis && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
 }
 
 /* ---------- меню и заявка ---------- */
-function openLayer(id) { closeLayers(); const l = document.getElementById(id); if (!l) return; l.hidden = false; $$(".nav-list li", l).forEach((li, i) => { li.style.animationDelay = i * 60 + "ms"; const a = $("a", li); if (a && a.firstChild && a.firstChild.nodeType === 3) wrapFirst(a); setTimeout(() => scramble(a && a.firstChild, 420), i * 60); }); document.body.style.overflow = "hidden"; window.lenis && lenis.stop(); const f = l.querySelector("input, .x"); f && f.focus(); }
+function openLayer(id) { closeLayers(); const l = document.getElementById(id); if (!l) return; l.hidden = false; $$(".nav-list li", l).forEach((li, i) => { li.style.animationDelay = i * 60 + "ms"; }); document.body.style.overflow = "hidden"; window.lenis && lenis.stop(); const f = l.querySelector("input, .x"); f && f.focus(); }
 function closeLayers() { $$(".layer").forEach(l => (l.hidden = true)); document.body.style.overflow = ""; window.lenis && lenis.start(); }
 
 document.addEventListener("click", e => {
@@ -821,75 +821,62 @@ function initModel() {
   const next = ids[(ids.indexOf(id) + 1) % ids.length];
   const total = m.dims.h.reduce((a, b) => a + b[1], 0);
   document.title = `${m.name} — førm`;
+  const num = "0" + (ids.indexOf(id) + 1);
+  const INTER_ALT = { "int-living.webp": L("Кухня-гостиная", "Kitchen and living room"), "int-bath.webp": L("Ванная", "Bathroom"), "int-bed.webp": L("Спальня", "Bedroom") };
   $("#mp").innerHTML = `
-    <div class="mp-left">
-      <h1>${m.name.replace("førm", "FØRM")}</h1>
-      <div class="pair" style="margin-top:20px">
-        <p class="mono" style="margin:0;line-height:1.25">${m.desc}</p>
-        <div class="kv"><div class="k">${L("Цена", "Price")}</div><div class="v">${m.price}</div></div>
+    <div class="mp-top">
+      <h1 class="mp-title">FØRM ${num}</h1>
+      <div class="mp-meta">
+        <p class="mp-desc">${m.desc}</p>
+        <div class="mp-price"><span>${L("Цена", "Price")}</span><b>${m.price}</b></div>
       </div>
-      <h2>${L("Характеристики", "Specifications")}</h2>
-      <div class="pair">
-        <div style="display:grid;gap:32px">
-          <div class="kv"><div class="k">${L("Размер модуля", "Module size")}</div><div class="v">${m.size}</div></div>
-          <div class="kv"><div class="k">${L("Общая площадь", "Total area")}</div><div class="v">${m.areaFull}</div></div>
-        </div>
-        <div class="kv"><div class="k">${L("Количество комнат", "Rooms")}</div><ul>${m.rooms.map(r => `<li>${r}</li>`).join("")}</ul></div>
-      </div>
-      <h2>${L("Планировка", "Floor plan")}</h2>
-      <div class="plan-wrap">
-        <img src="${m.plan}" alt="${L("Планировка", "Floor plan of")} ${m.name}">
-        <div class="dim-v">${m.dims.h.map(([t, f]) => `<span style="--f:${f / total}">${t}</span>`).join("")}</div>
-        <div class="dim-h">${m.dims.w}</div>
-      </div>
-      <div class="rooms">${m.zones.map(z => `<div class="room rv"><div class="h"><svg viewBox="0 0 40 40"><use href="#r-${z}"/></svg>${ZONES[z][0]}</div><p>${ZONES[z][1]}</p></div>`).join("")}</div>
+      <img class="mp-hero" src="${m.hero}" alt="${L("Модуль", "Module")} ${m.name}" style="aspect-ratio:${m.heroAR}" fetchpriority="high">
     </div>
-    <div class="mp-right">
-      <div class="stage cut">
-        <img src="${m.img}" alt="${L("Модуль", "Module")} ${m.name}">
-        <span class="swatch-name" id="sw-name">Titanium Silver</span>
-        <div class="swatches" role="group" aria-label="${L("Цвет корпуса", "Body colour")}">
-          <button style="background:#aaa49a" aria-pressed="true" data-sw="Titanium Silver" aria-label="Titanium Silver"></button>
-          <button style="background:#141414" aria-pressed="false" data-sw="Obsidian Black" aria-label="Obsidian Black"></button>
-          <button style="background:#fff;border:1px solid #282626" aria-pressed="false" data-sw="Glacier White" aria-label="Glacier White"></button>
+    <div class="mp-body">
+      <div class="mp-l">
+        <h2>${L("Характеристики", "Specifications")}</h2>
+        <div class="pair">
+          <div class="kv-col">
+            <div class="kv"><div class="k">${L("Размер модуля", "Module size")}</div><div class="v">${m.size}</div></div>
+            <div class="kv"><div class="k">${L("Общая площадь", "Total area")}</div><div class="v">${m.areaFull}</div></div>
+          </div>
+          <div class="kv"><div class="k">${L("Количество комнат", "Rooms")}</div><ul>${m.rooms.map(r => `<li>${r}</li>`).join("")}</ul></div>
         </div>
+        <h2>${L("Планировка", "Floor plan")}</h2>
+        <div class="plan-wrap" style="--pw:${m.planW}px">
+          <img src="${m.plan}" alt="${L("Планировка", "Floor plan of")} ${m.name}" loading="lazy">
+          <div class="dim-v">${m.dims.h.map(([t, f]) => `<span style="--f:${f / total}">${t}</span>`).join("")}</div>
+          <div class="dim-h">${m.dims.w}</div>
+        </div>
+        <div class="rooms">${m.zones.map(z => `<div class="room rv"><div class="h"><svg viewBox="0 0 40 40"><use href="#r-${z}"/></svg>${ZONES[z][0]}</div><p>${ZONES[z][1]}</p></div>`).join("")}</div>
+        <a class="btn" href="${MODEL_PAGE}?m=${next}"><span class="t">${L("Следующая модель", "Next model")}</span><span class="i"><svg width="16" height="16"><use href="#i-plus"/></svg></span></a>
       </div>
-      <a class="btn" href="${MODEL_PAGE}?m=${next}"><span class="t">${L("Следующая модель", "Next model")}</span><span class="i"><svg width="16" height="16"><use href="#i-plus"/></svg></span></a>
+      <div class="mp-r">${m.inter.map(src => `<img class="rv" src="${src}" alt="${INTER_ALT[src]}" loading="lazy">`).join("")}</div>
     </div>`;
+  setupRoll(document.getElementById("mp"));
   setupReveal();
 }
 
-/* ---------- кнопки: текст перебирается символами при наведении (как в FLYDO) ---------- */
-const GLYPHS = L("АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЭЮЯ", "ABCDEFGHIJKLMNOPQRSTUVWXYZ") + "0123456789#/%+=<>[]";
-function scramble(el, dur = 380) {
-  if (reduced || !el) return;
-  const orig = el.dataset.orig || (el.dataset.orig = el.textContent);
-  if (el._scr) cancelAnimationFrame(el._scr);
-  const t0 = performance.now();
-  const step = now => {
-    const k = clamp((now - t0) / dur);
-    const keep = Math.floor(k * orig.length);
-    el.textContent = [...orig].map((c, i) => (i < keep || c === " " ? c : GLYPHS[(Math.random() * GLYPHS.length) | 0])).join("");
-    if (k < 1) el._scr = requestAnimationFrame(step); else { el.textContent = orig; el._scr = 0; }
-  };
-  el._scr = requestAnimationFrame(step);
+/* ---------- кнопки: одна анимация на весь сайт — текст «прокатывается» вверх, буквы с лёгкой волной ---------- */
+const ROLL_SEL = ".btn .t, .pill .t, .menu-btn > span, .lang a, .who-tabs button, .hud-models button, .m-list button, .back, .nav-list a, .foot-meta a";
+function rollify(el) {
+  if (el.dataset.roll || !el.textContent.trim()) return;
+  // берём только первый текстовый узел (в пунктах меню справа есть подпись в <span>)
+  let node = [...el.childNodes].find(n => n.nodeType === 3 && n.textContent.trim());
+  if (!node) return;
+  const txt = node.textContent.trim();
+  const chars = [...txt].map((c, i) => `<span style="--i:${i}">${c === " " ? "&nbsp;" : c}</span>`).join("");
+  const w = document.createElement("span");
+  w.className = "rl"; w.setAttribute("aria-hidden", "true");
+  w.innerHTML = `<span class="rl-a">${chars}</span><span class="rl-b">${chars}</span>`;
+  const sr = document.createElement("span"); sr.className = "sr"; sr.textContent = txt;
+  node.replaceWith(w, sr);
+  el.dataset.roll = "1";
+  const host = el.closest("a,button") || el;
+  host.classList.add("roll");
 }
-function setupScramble() {
-  const SEL = ".btn, .menu-btn, .nav-list a, .back, .m-list button, .foot-meta a";
-  document.addEventListener("mouseover", e => {
-    const host = e.target.closest(SEL);
-    if (!host || (e.relatedTarget && host.contains(e.relatedTarget))) return;
-    let t = host.matches(".btn") ? $(".t", host) : host.matches(".menu-btn") ? $("span", host) : host;
-    if (host.matches(".nav-list a, .m-list button")) t = host.firstChild && host.firstChild.nodeType === 3 ? wrapFirst(host) : host.firstElementChild;
-    scramble(t);
-  });
-}
-function wrapFirst(btn) {
-  const n = btn.firstChild; if (!n || n.nodeType !== 3) return null;
-  const s = document.createElement("span"); s.className = "nt"; s.textContent = n.textContent; n.replaceWith(s); return s;
-}
-
-setupScramble();
+function setupRoll(root = document) { $$(ROLL_SEL, root).forEach(rollify); }
+setupRoll();
 /* переключатель языка: на странице модели ведёт на ту же модель */
 if (document.body.dataset.page === "model") $$(".lang a").forEach(a => { a.href = (a.lang === "en" ? "model.html" : "model-ru.html") + location.search; });
 
