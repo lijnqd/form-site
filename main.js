@@ -17,19 +17,19 @@ const about = v => L(`около ${m2(v)}`, `about ${m2(v)}`);
 
 const MODELS = {
   "22": {
-    name: "førm 01", price: usd(60000), area: m2("22,7"), size: metres("6,5 × 3,5 × 3"), areaFull: about("22,7"), desc: DESC,
+    name: "førm 01", price: usd(65000), area: m2("22,7"), size: metres("6,5 × 3,5 × 3"), areaFull: about("22,7"), desc: DESC,
     rooms: ROOMS,
     img: "module-22.webp", hero: "hero-22.webp", heroAR: "1416/625", plan: "plan2-22.webp", planW: 550, inter: ["int-living.webp", "int-bath.webp"], dims: { w: metres("6,5"), h: [[metres("3,5"), 3.5]] },
     zones: ["bed", "kitchen", "bath", "living"]
   },
   "35": {
-    name: "førm 02", price: usd(66000), area: m2("35,75"), size: metres("6,5 × 5,5 × 3"), areaFull: about("35,75"), desc: VERANDA_DESC,
+    name: "førm 02", price: usd(70000), area: m2("35,75"), size: metres("6,5 × 5,5 × 3"), areaFull: about("35,75"), desc: VERANDA_DESC,
     rooms: [...ROOMS, VERANDA],
     img: "module-35.webp", hero: "hero-35.webp", heroAR: "1416/574", plan: "plan2-35.webp", planW: 539, inter: ["int-living.webp", "int-bath.webp"], dims: { w: metres("6,5"), h: [[metres("3,5"), 3.5], [metres("2"), 2]] },
     zones: ["bed", "kitchen", "bath", "living", "veranda"]
   },
   "36": {
-    name: "førm 03", price: usd(66000), area: m2("36"), size: metres("10 × 3,5 × 3"), areaFull: about("36"), desc: DESC,
+    name: "førm 03", price: usd(120000), area: m2("36"), size: metres("10 × 3,5 × 3"), areaFull: about("36"), desc: DESC,
     rooms: ROOMS,
     img: "module-36.webp", hero: "hero-36.webp", heroAR: "1416/661", plan: "plan2-36.webp", planW: 525, inter: ["int-living.webp", "int-bath.webp", "int-bed.webp"], dims: { w: metres("10"), h: [[metres("3,5"), 3.5]] },
     zones: ["bed", "kitchen", "bath", "living"]
@@ -57,10 +57,24 @@ const ZONES = EN ? {
   living: ["Гостиная", "Простор для жизни и общения"],
   veranda: ["Веранда", "Пространство для отдыха на свежем воздухе"]
 };
+/* датчики на плане модуля 01: координаты в % от картинки sensor-plan.webp */
 const SENSORS = [
-  { x: 43.9, y: 26.4, t: L("Датчик качества воздуха", "Air quality sensor") },
-  { x: 30.5, y: 28.6, t: L("Датчик присутствия mmWave", "mmWave presence sensor") },
-  { x: 84.1, y: 61.5, t: L("Дым, пожар и температура", "Smoke, fire and temperature") }
+  { x: 20.6, y: 23.6, t: L("Присутствие", "Presence"), s: L("Потолок санузла", "Bathroom ceiling") },
+  { x: 30.7, y: 18.1, t: L("Протечка", "Leak"), s: L("Тумба под раковиной", "Under the sink cabinet") },
+  { x: 41.2, y: 28.4, t: L("Протечка", "Leak"), s: L("Кухонная мойка", "Kitchen sink") },
+  { x: 46.5, y: 7.4, t: L("Температура и влажность", "Temperature and humidity"), s: L("У кухни", "By the kitchen") },
+  { x: 89.4, y: 7.2, t: L("Температура и влажность", "Temperature and humidity"), s: L("У изголовья", "By the headboard") },
+  { x: 3.6, y: 36.0, t: L("Протечка", "Leak"), s: L("За инсталляцией унитаза", "Behind the toilet frame") },
+  { x: 12.2, y: 45.3, t: L("Температура и влажность", "Temperature and humidity"), s: L("У двери санузла", "By the bathroom door") },
+  { x: 71.0, y: 44.4, t: L("Дым", "Smoke"), s: L("Потолок жилой зоны", "Living area ceiling") },
+  { x: 7.6, y: 58.9, t: L("Водяной отсек", "Water compartment"), s: L("Уровень, протечки, расход, давление и двери", "Level, leaks, flow, pressure and doors") },
+  { x: 7.6, y: 81.7, t: L("Электроотсек", "Power compartment"), s: L("Дым, температура, влажность и двери", "Smoke, temperature, humidity and doors") },
+  { x: 21.2, y: 72.8, t: L("Присутствие", "Presence"), s: L("Потолок прихожей", "Hallway ceiling") },
+  { x: 19.6, y: 97.5, t: L("Нажатие на ручку", "Handle press"), s: L("Слева под дисплеем", "Left, under the display") },
+  { x: 27.9, y: 97.5, t: L("Геркон", "Door contact"), s: L("Входная дверь", "Front door") },
+  { x: 36.5, y: 92.4, t: L("Температура и влажность", "Temperature and humidity"), s: L("Справа от входа", "Right of the entrance") },
+  { x: 56.7, y: 56.4, t: L("Присутствие", "Presence"), s: L("Потолок жилой зоны", "Living area ceiling") },
+  { x: 96.6, y: 48.4, t: L("Углекислый газ", "CO₂"), s: L("Стена жилой зоны", "Living area wall") }
 ];
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -120,6 +134,7 @@ function initHome() {
   setupWhy();
   setupConcept();
   setupModelsScroll();
+  setupSensors();
   setupReveal();
 }
 
@@ -796,10 +811,29 @@ function pick(id, fromScroll) {
 }
 
 function hot(i, btn) {
-  const s = SENSORS[i];
+  const s = SENSORS[i]; if (!s) return;
+  btn = btn || $(`[data-hot="${i}"]`);
   $$("[data-hot]").forEach(b => b.setAttribute("aria-pressed", String(b === btn)));
-  const c = $("#callout"); c.style.left = s.x + "%"; c.style.top = s.y + "%";
-  $("#callout-t").textContent = s.t;
+  const c = $("#callout"); if (!c) return;
+  c.style.left = s.x + "%"; c.style.top = s.y + "%";
+  c.classList.toggle("flip", s.x > 58);
+  $("#callout-t").textContent = s.t; $("#callout-s").textContent = s.s;
+}
+/* точки датчиков строятся из SENSORS; пока посетитель не трогал план, подсказка сама переходит по датчикам */
+function setupSensors() {
+  const plan = document.getElementById("splan"); if (!plan) return;
+  plan.insertAdjacentHTML("beforeend", SENSORS.map((s, i) =>
+    `<button class="hot" style="left:${s.x}%;top:${s.y}%" data-hot="${i}" aria-pressed="false" aria-label="${s.t}: ${s.s}"></button>`).join(""));
+  let i = 0, auto = !reduced, timer = 0;
+  const stop = () => { auto = false; clearInterval(timer); };
+  plan.addEventListener("pointerdown", stop); plan.addEventListener("keydown", stop);
+  plan.addEventListener("mouseover", e => { const b = e.target.closest("[data-hot]"); if (b) { stop(); hot(+b.dataset.hot, b); } });
+  hot(0);
+  const io = new IntersectionObserver(es => es.forEach(en => {
+    clearInterval(timer);
+    if (en.isIntersecting && auto) timer = setInterval(() => { i = (i + 1) % SENSORS.length; hot(i); }, 2600);
+  }));
+  io.observe(plan);
 }
 
 function setupReveal() {
