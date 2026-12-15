@@ -388,6 +388,9 @@ setupContours();
   el.className = "edge-blur"; el.setAttribute("aria-hidden", "true");
   el.innerHTML = "<i></i><i></i><i></i><i></i>";
   document.body.appendChild(el);
+  // у самого верха страницы размывать нечего: блюр проявляется только когда контент уходит под хедер
+  const upd = () => { el.style.opacity = Math.min(1, scrollY / 120).toFixed(3); };
+  upd(); addEventListener("scroll", upd, { passive: true });
 })();
 
 /* обложка: тысячи светящихся точек сначала текут по петле, потом собираются в дом.

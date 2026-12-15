@@ -191,7 +191,8 @@ img{display:block;max-width:100%}
 .foot-meta a:hover{color:var(--gray)}
 
 /* ===== model page ===== */
-.mp-head{padding-top:20px}
+.mp-head{padding-top:0}
+.mp-head .bar{position:sticky;top:0;z-index:46;padding-top:12px}
 .mp-head .menu-btn,.mp-head .pill > *{background:rgba(20,20,20,.68)}
 .back{display:inline-block;margin-top:60px;font-family:var(--f-mono);font-size:18px;color:var(--ink-2)}
 .back:hover{color:var(--ink)}
@@ -280,7 +281,7 @@ form{display:grid;gap:14px}
 
 /* ===== кнопки ===== */
 .btn .i svg,.pill .i svg,.menu-btn svg{transition:transform .45s cubic-bezier(.2,.7,.2,1)}
-.btn:hover .i svg{transform:rotate(90deg)}
+.btn:hover .i svg,.pill:hover .i svg{transform:rotate(90deg)}
 .menu-btn:hover svg{transform:rotate(90deg)}
 .sheet .x svg{transition:transform .45s cubic-bezier(.2,.7,.2,1)}
 .sheet .x:hover svg{transform:rotate(90deg)}
