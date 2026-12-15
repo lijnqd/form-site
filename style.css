@@ -530,3 +530,5 @@ html.has-cc,html.has-cc *{cursor:none!important}
 .edge-blur i:nth-child(3){backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);-webkit-mask:linear-gradient(to bottom,#000 25%,transparent 50%);mask:linear-gradient(to bottom,#000 25%,transparent 50%)}
 .edge-blur i:nth-child(4){backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);-webkit-mask:linear-gradient(to bottom,#000 0%,transparent 25%);mask:linear-gradient(to bottom,#000 0%,transparent 25%)}
 @media (max-width:820px){.edge-blur{height:100px}}
+/* на странице модели блюр короче: только под хедером, ссылка «назад» остаётся чёткой */
+[data-page="model"] .edge-blur{height:96px}

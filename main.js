@@ -17,25 +17,25 @@ const about = v => L(`около ${m2(v)}`, `about ${m2(v)}`);
 
 const MODELS = {
   "22": {
-    name: "førm 22", price: usd(60000), area: m2("22,7"), size: metres("6,5 × 3,5 × 3"), areaFull: about("22,7"), desc: DESC,
+    name: "førm 01", price: usd(60000), area: m2("22,7"), size: metres("6,5 × 3,5 × 3"), areaFull: about("22,7"), desc: DESC,
     rooms: ROOMS,
     img: "module-22.webp", hero: "hero-22.webp", heroAR: "1416/625", plan: "plan2-22.webp", planW: 550, inter: ["int-living.webp", "int-bath.webp"], dims: { w: metres("6,5"), h: [[metres("3,5"), 3.5]] },
     zones: ["bed", "kitchen", "bath", "living"]
   },
   "35": {
-    name: "førm 35", price: usd(66000), area: m2("35,75"), size: metres("6,5 × 5,5 × 3"), areaFull: about("35,75"), desc: VERANDA_DESC,
+    name: "førm 02", price: usd(66000), area: m2("35,75"), size: metres("6,5 × 5,5 × 3"), areaFull: about("35,75"), desc: VERANDA_DESC,
     rooms: [...ROOMS, VERANDA],
     img: "module-35.webp", hero: "hero-35.webp", heroAR: "1416/574", plan: "plan2-35.webp", planW: 539, inter: ["int-living.webp", "int-bath.webp"], dims: { w: metres("6,5"), h: [[metres("3,5"), 3.5], [metres("2"), 2]] },
     zones: ["bed", "kitchen", "bath", "living", "veranda"]
   },
   "36": {
-    name: "førm 36", price: usd(66000), area: m2("36"), size: metres("10 × 3,5 × 3"), areaFull: about("36"), desc: DESC,
+    name: "førm 03", price: usd(66000), area: m2("36"), size: metres("10 × 3,5 × 3"), areaFull: about("36"), desc: DESC,
     rooms: ROOMS,
     img: "module-36.webp", hero: "hero-36.webp", heroAR: "1416/661", plan: "plan2-36.webp", planW: 525, inter: ["int-living.webp", "int-bath.webp", "int-bed.webp"], dims: { w: metres("10"), h: [[metres("3,5"), 3.5]] },
     zones: ["bed", "kitchen", "bath", "living"]
   },
   "55": {
-    name: "førm 55", price: usd(130000), area: m2("55"), size: metres("10 × 5,5 × 3"), areaFull: about("55"),
+    name: "førm 04", price: usd(130000), area: m2("55"), size: metres("10 × 5,5 × 3"), areaFull: about("55"),
     desc: L("Самый большой модуль, с открытой верандой. Встроенная солнечная электростанция, умные системы безопасности и адаптивный нейромодуль.",
       "Our largest module, with an open veranda. Built-in solar power station, smart security systems and an adaptive neuro-module."),
     rooms: [...ROOMS, VERANDA],
@@ -388,9 +388,6 @@ setupContours();
   el.className = "edge-blur"; el.setAttribute("aria-hidden", "true");
   el.innerHTML = "<i></i><i></i><i></i><i></i>";
   document.body.appendChild(el);
-  // у самого верха страницы размывать нечего: блюр проявляется только когда контент уходит под хедер
-  const upd = () => { el.style.opacity = Math.min(1, scrollY / 120).toFixed(3); };
-  upd(); addEventListener("scroll", upd, { passive: true });
 })();
 
 /* обложка: тысячи светящихся точек сначала текут по петле, потом собираются в дом.
