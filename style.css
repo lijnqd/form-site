@@ -101,7 +101,7 @@ img{display:block;max-width:100%}
 /* ===== concept: полосы с принципами поднимаются через знак, знак меняет материал ===== */
 .concept-scene{position:relative;margin-top:150px;height:420vh}
 .concept-pin{position:sticky;top:0;height:100svh;overflow:hidden}
-.concept-text{position:absolute;left:0;right:0;top:24px;z-index:4;pointer-events:none}
+.concept-text{position:absolute;left:0;right:0;top:clamp(140px,19vh,172px);z-index:4;pointer-events:none}
 .concept-text .label{position:absolute;top:6px;left:0}
 .concept-text p{margin:0;font-family:var(--f-display);font-weight:500;font-size:clamp(26px,2.8vw,40px);letter-spacing:-.01em;line-height:1.2;text-indent:calc((100% - 88px) / 12 * 3 + 24px)}
 .cs-logo{position:absolute;pointer-events:none}
@@ -159,11 +159,12 @@ img{display:block;max-width:100%}
 .dark{background:var(--ink)}
 .plan{position:absolute;left:50%;top:52%;width:86%;aspect-ratio:1600/901;transform:translate(-50%,-50%)}
 .plan > img{width:100%;height:100%;display:block}
-.hot{position:absolute;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;transform:translate(-50%,-50%);z-index:3}
-.hot::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 2px #fff;transition:transform .3s cubic-bezier(.2,.7,.2,1),background .3s}
-.hot::before{content:"";position:absolute;inset:0;border-radius:50%;border:1px solid rgba(20,20,20,.55);opacity:0}
+.hot{position:absolute;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;transform:translate(-50%,-50%);z-index:3;background:rgba(20,20,20,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.9),0 2px 10px rgba(0,0,0,.25);transition:background-color .3s,transform .3s cubic-bezier(.2,.7,.2,1)}
+.hot::after{content:"";width:8px;height:8px;border-radius:50%;background:#fff;transition:background-color .3s,transform .3s cubic-bezier(.2,.7,.2,1)}
+.hot::before{content:"";position:absolute;inset:-1px;border-radius:50%;border:1.5px solid rgba(255,255,255,.9);box-shadow:0 0 0 1px rgba(20,20,20,.3);opacity:0}
+.hot:hover,.hot[aria-pressed="true"]{background:#fff;transform:translate(-50%,-50%) scale(1.15)}
+.hot:hover::after,.hot[aria-pressed="true"]::after{background:var(--ink);transform:scale(.9)}
 .hot[aria-pressed="true"]::before{animation:ping 2s ease-out infinite}
-.hot[aria-pressed="true"]::after,.hot:hover::after{transform:scale(1.35)}
 @keyframes ping{from{transform:scale(.5);opacity:1}to{transform:scale(1.7);opacity:0}}
 .callout{position:absolute;z-index:4;background:rgba(255,255,255,.94);border-radius:4px;padding:10px 14px;display:flex;flex-direction:column;gap:4px;white-space:nowrap;transform:translate(18px,-50%);pointer-events:none;box-shadow:0 6px 24px rgba(0,0,0,.18);transition:left .5s cubic-bezier(.2,.7,.2,1),top .5s cubic-bezier(.2,.7,.2,1),transform .5s cubic-bezier(.2,.7,.2,1)}
 .callout.flip{transform:translate(calc(-100% - 18px),-50%)}

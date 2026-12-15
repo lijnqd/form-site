@@ -435,7 +435,7 @@ function buildModel(M){
     let nx=x-qx,ny=y-qy,nz=z-qz;const l=Math.hypot(nx,ny,nz)||1;return [qx+nx/l*R,qy+ny/l*R,qz+nz/l*R,nx/l,ny/l,nz/l];};
   const faces=[[4*hx*hy,'z+'],[4*hx*hy,'z-'],[4*hx*hd,'y+'],[4*hx*hd,'y-'],[4*hd*hy,'x+'],[4*hd*hy,'x-']];
   const tot=faces.reduce((s,f)=>s+f[0],0);
-  const BW=[-hx+.75,-hx+1.35,-1.1,1.0];  // tall narrow back window near the service end
+  const BW=M.L>=10?[-.3,.3,-1.1,1.0]:[-hx+.75,-hx+1.35,-1.1,1.0];  // tall narrow back window: centred on the long 03/04, near the service end on 01/02
   const shell=()=>{for(;;){let r=Math.random()*tot,f;for(f of faces){if((r-=f[0])<=0)break;}
     const u=Math.random()*2-1,v=Math.random()*2-1;let p;
     switch(f[1]){case 'z+':p=[u*hx,v*hy,zF];break;case 'z-':p=[u*hx,v*hy,-hz];break;case 'y+':p=[u*hx,hy,zc+v*hd];break;case 'y-':p=[u*hx,-hy,zc+v*hd];break;case 'x+':p=[hx,v*hy,zc+u*hd];break;default:p=[-hx,v*hy,zc+u*hd];}
