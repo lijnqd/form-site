@@ -157,10 +157,10 @@ img{display:block;max-width:100%}
 .how .panel .label{color:var(--ink)}
 .how .panel p{margin:0;font-family:var(--f-display);font-weight:500;font-size:clamp(28px,3.05vw,44px);letter-spacing:-.01em;line-height:1.2;max-width:14.2em}
 .dark{background:var(--ink)}
-.plan{position:absolute;left:50%;top:52%;width:86%;aspect-ratio:1600/901;transform:translate(-50%,-50%)}
+.plan{position:absolute;left:50%;top:52%;width:86%;aspect-ratio:1600/972;transform:translate(-50%,-50%)}
 .plan > img{width:100%;height:100%;display:block}
 /* датчики — квадратные кнопки с плюсом, как метки на техническом чертеже */
-.hot{position:absolute;width:28px;height:28px;border-radius:3px;transform:translate(-50%,-50%);z-index:3;background:rgba(243,242,240,.42);-webkit-backdrop-filter:blur(8px) saturate(1.2);backdrop-filter:blur(8px) saturate(1.2);box-shadow:inset 0 0 0 1px rgba(255,255,255,.7),0 4px 14px rgba(0,0,0,.18);transition:background-color .3s,box-shadow .3s}
+.hot{position:absolute;width:28px;height:28px;border-radius:3px;transform:translate(-50%,-50%);z-index:3;background:rgba(243,242,240,.42);-webkit-backdrop-filter:blur(8px) saturate(1.2);backdrop-filter:blur(8px) saturate(1.2);box-shadow:0 4px 14px rgba(0,0,0,.18);transition:background-color .3s,box-shadow .3s}
 .hot::before,.hot::after{content:"";position:absolute;left:50%;top:50%;width:12px;height:1.5px;margin:-.75px 0 0 -6px;background:var(--ink);transition:transform .45s cubic-bezier(.2,.7,.2,1),background-color .3s}
 .hot::after{transform:rotate(90deg)}
 .hot:hover,.hot[aria-pressed="true"]{background:var(--ink);box-shadow:0 0 0 1px rgba(243,242,240,.35),0 4px 14px rgba(0,0,0,.35)}

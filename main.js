@@ -19,19 +19,19 @@ const MODELS = {
   "22": {
     name: "førm 01", price: usd(65000), area: m2("22,7"), size: metres("6,5 × 3,5 × 3"), areaFull: about("22,7"), desc: DESC,
     rooms: ROOMS,
-    img: "module-22.webp", hero: "hero-22.webp", heroAR: "1416/625", plan: "plan2-22.webp", planW: 550, inter: ["int-living.webp", "int-bath.webp"], dims: { w: metres("6,5"), h: [[metres("3,5"), 3.5]] },
+    img: "module-22.webp", hero: "hero-22.webp", heroAR: "1416/625", plan: "plan3-22.webp", planW: 550, inter: ["int-living.webp", "int-bath.webp"], dims: { w: metres("6,5"), h: [[metres("3,5"), 3.5]] },
     zones: ["bed", "kitchen", "bath", "living"]
   },
   "35": {
     name: "førm 02", price: usd(70000), area: m2("35,75"), size: metres("6,5 × 5,5 × 3"), areaFull: about("35,75"), desc: VERANDA_DESC,
     rooms: [...ROOMS, VERANDA],
-    img: "module-35.webp", hero: "hero-35.webp", heroAR: "1416/574", plan: "plan2-35.webp", planW: 539, inter: ["int-living.webp", "int-bath.webp"], dims: { w: metres("6,5"), h: [[metres("3,5"), 3.5], [metres("2"), 2]] },
+    img: "module-35.webp", hero: "hero-35.webp", heroAR: "1416/574", plan: "plan3-35.webp", planW: 550, inter: ["int-living.webp", "int-bath.webp"], dims: { w: metres("6,5"), h: [[metres("3,5"), 3.5], [metres("2"), 2]] },
     zones: ["bed", "kitchen", "bath", "living", "veranda"]
   },
   "36": {
     name: "førm 03", price: usd(120000), area: m2("36"), size: metres("10 × 3,5 × 3"), areaFull: about("36"), desc: DESC,
     rooms: ROOMS,
-    img: "module-36.webp", hero: "hero-36.webp", heroAR: "1416/661", plan: "plan2-36.webp", planW: 525, inter: ["int-living.webp", "int-bath.webp", "int-bed.webp"], dims: { w: metres("10"), h: [[metres("3,5"), 3.5]] },
+    img: "module-36.webp", hero: "hero-36.webp", heroAR: "1416/661", plan: "plan3-36.webp", planW: 550, inter: ["int-living.webp", "int-bath.webp", "int-bed.webp"], dims: { w: metres("10"), h: [[metres("3,5"), 3.5]] },
     zones: ["bed", "kitchen", "bath", "living"]
   },
   "55": {
@@ -39,7 +39,7 @@ const MODELS = {
     desc: L("Самый большой модуль, с открытой верандой. Встроенная солнечная электростанция, умные системы безопасности и адаптивный нейромодуль.",
       "Our largest module, with an open veranda. Built-in solar power station, smart security systems and an adaptive neuro-module."),
     rooms: [...ROOMS, VERANDA],
-    img: "module-55.webp", hero: "hero-55.webp", heroAR: "1416/700", plan: "plan-55.webp", planW: 550, inter: ["int-living.webp", "int-bath.webp", "int-bed.webp"], dims: { w: metres("10"), h: [[metres("3,5"), 3.5], [metres("2"), 2]] },
+    img: "module-55.webp", hero: "hero-55.webp", heroAR: "1416/700", plan: "plan3-55.webp", planW: 550, inter: ["int-living.webp", "int-bath.webp", "int-bed.webp"], dims: { w: metres("10"), h: [[metres("3,5"), 3.5], [metres("2"), 2]] },
     zones: ["bed", "kitchen", "bath", "living", "veranda"]
   }
 };
@@ -57,7 +57,7 @@ const ZONES = EN ? {
   living: ["Гостиная", "Простор для жизни и общения"],
   veranda: ["Веранда", "Пространство для отдыха на свежем воздухе"]
 };
-/* датчики на плане модуля 01: координаты в % от картинки sensor-plan.webp */
+/* датчики на плане модуля 01: координаты в % от картинки sensor-plan2.webp */
 const SENSORS = [
   { x: 20.6, y: 23.6, t: L("Присутствие", "Presence"), s: L("Потолок санузла", "Bathroom ceiling") },
   { x: 30.7, y: 18.1, t: L("Протечка", "Leak"), s: L("Тумба под раковиной", "Under the sink cabinet") },
