@@ -322,19 +322,16 @@ form{display:grid;gap:14px}
   .how{grid-template-columns:1fr;margin-top:64px}
   .how .tile{min-height:0;aspect-ratio:1/1}
   .how .tile.panel{aspect-ratio:auto;min-height:380px;padding:24px;display:flex;flex-direction:column;justify-content:space-between}
-  /* на телефоне сцена с принципами — обычный список */
-  .concept-scene{height:auto;margin-top:64px}
-  .concept-pin{position:static;height:auto;overflow:visible}
-  .concept-text{position:static}
-  .concept-text .label{position:static;display:block;margin-bottom:16px}
-  .concept-text p{text-indent:0}
-  .cs-base{display:none}
-  .cs-rows{position:static;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:24px}
-  .cs-row{position:static;transform:none!important;height:auto!important;border:0;background:none;overflow:visible;padding:0}
-  .cs-row .cs-logo{position:static;transform:none!important;width:100%!important;height:auto!important;aspect-ratio:1;margin:0 0 8px}
+  /* на телефоне сцена с принципами анимируется так же, как на компьютере: полосы едут через знак */
+  .concept-scene{margin-top:64px;height:460vh}
+  .concept-text{top:clamp(96px,13svh,120px)}
+  .concept-text .label{position:static;display:block;margin-bottom:12px}
+  .concept-text p{text-indent:0;font-size:clamp(20px,5.6vw,26px)}
   .callout{padding:7px 10px}.callout b{font-size:13px}.callout span{font-size:11px}
   .plan{width:94%}
-  .pc{position:static;width:auto!important;height:auto;min-height:150px;gap:24px;margin:0}
+  .pc{height:150px;padding:16px;margin-left:0}
+  .pc h3{font-size:20px}
+  .pc p{font-size:15px}
   .models-scene{height:auto;margin-top:64px}
   .models-pin{position:static;height:auto}
   .models{grid-template-columns:1fr}
@@ -347,7 +344,6 @@ form{display:grid;gap:14px}
   .cards{grid-template-columns:1fr}
 }
 @media (max-width:480px){
-  .cs-rows{grid-template-columns:1fr}
   .pair,.rooms{grid-template-columns:1fr}
   .room .h{font-size:22px}
 }

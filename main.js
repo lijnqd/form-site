@@ -676,17 +676,13 @@ function setupConcept() {
   const desk = matchMedia("(min-width: 821px)");
   let geo = null, target = 0, cur = null, raf2 = 0;
   const layout = () => {
-    if (!desktop() || !desk.matches) {
-      geo = null; scene.dataset.bottom = 0;
-      cards.forEach((c, i) => { if (c.parentNode !== rows[i]) rows[i].appendChild(c); c.style.cssText = ""; });
-      return;
-    }
     cards.forEach(c => { if (c.parentNode !== layer) layer.appendChild(c); });
+    const mob = !desk.matches;                                       // телефон: та же анимация, крупнее знак и карточки
     const W = pin.clientWidth, H = pin.clientHeight, tb = text.offsetTop + text.offsetHeight;
-    const L = Math.round(Math.min(W * .3, (H - tb) * .72));       // размер знака
-    const gap = Math.max(24, ((H - tb) - L) / 4);                   // заголовок вдвое ближе к знаку
+    const L = Math.round(mob ? Math.min(W * .64, (H - tb) * .62) : Math.min(W * .3, (H - tb) * .72)); // размер знака
+    const gap = Math.max(mob ? 20 : 24, ((H - tb) - L) / 4);        // заголовок вдвое ближе к знаку
     const x0 = (W - L) / 2, y0 = tb + gap, cy = y0 + L / 2;
-    const RH = L + 140;                                              // полоса выше знака
+    const RH = L + (mob ? 120 : 140);                                // полоса выше знака
     geo = { W, H, L, x0, y0, cy, RH };
     base.style.cssText = `left:${x0}px;top:${y0}px;width:${L}px;height:${L}px`;
     rows.forEach((r, i) => {
@@ -694,12 +690,12 @@ function setupConcept() {
       const lg = $(".cs-logo", r);
       lg.style.cssText = `left:${x0}px;width:${L}px;height:${L}px`;
       // карточки заезжают на знак примерно на треть, по очереди слева и справа и на разной высоте
-      const card = cards[i], cw = Math.min((W - 24) / 4, L * .95), over = L * .3;
-      const lt = (RH - L) / 2;                                       // верх знака внутри полосы в конце движения
+      const card = cards[i], cw = mob ? Math.min(W * .58, 250) : Math.min((W - 24) / 4, L * .95), over = mob ? cw - (W - L) / 2 + L * .18 : L * .3;
+      const lt = (RH - L) / 2, ch = mob ? 150 : 170;                 // верх знака внутри полосы в конце движения
       card.style.width = cw + "px";
-      card.dataset.y = Math.min(RH - 182, lt + L * (i % 2 ? .22 : .56));
+      card.dataset.y = Math.min(RH - ch - 12, lt + L * (i % 2 ? .22 : .56));
       card.style.top = "0px";
-      card.style.left = (i % 2 ? x0 + L - over : x0 - cw + over) + "px";
+      card.style.left = (mob ? (i % 2 ? W - cw : 0) : (i % 2 ? x0 + L - over : x0 - cw + over)) + "px";
     });
     scene.dataset.bottom = Math.max(0, H - (y0 + L));
   };
