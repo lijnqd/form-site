@@ -408,22 +408,8 @@ setupContours();
   document.body.appendChild(el);
 })();
 
-/* обложка: тысячи светящихся точек сначала текут по петле, потом собираются в дом.
-   Клик по дому или кнопки 01–04 переключают модель, частицы перетекают в новую форму.
-   Дом можно повернуть мышкой; рисуем в пиксельный буфер, чтобы десятки тысяч точек шли плавно. */
-function setupHud() {
-  const hero = $(".hero.hud"); if (!hero || !$(".hud-canvas", hero)) return;
-
-const frame=hero,cv=$(".hud-canvas",hero),ctx=cv.getContext('2d'),stageEl={textContent:''},cta=$(".hud-cta",hero);
-const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let W=0,H=0,DPR=1;
-let img,px32,alpha,zb,PX,zb2=null,zt=null,bb=null;const BASE=(235<<16)|(242<<8)|246;
-// рисуем в реальных пикселях экрана (на ретине ×2), иначе точки мыльные; на очень больших экранах ×1.5, чтобы не тормозило
-const resize=()=>{const cw=frame.clientWidth,ch=frame.clientHeight;let d=Math.min(2,window.devicePixelRatio||1);if(cw*ch*d*d>3.2e6)d=Math.max(1,Math.min(d,Math.sqrt(3.2e6/(cw*ch))));DPR=d;bb=null;W=Math.round(cw*DPR);H=Math.round(ch*DPR);cv.width=W;cv.height=H;img=ctx.createImageData(W,H);px32=new Uint32Array(img.data.buffer);alpha=new Uint16Array(W*H);};
-new ResizeObserver(resize).observe(frame);resize();
-
-/* ---------- four models from the sketch (rounded shells, solar roof, door + lock, windows) ---------- */
-const N=Math.round(Math.min(85000,Math.max(40000,innerWidth*58)));
+/* геометрия четырёх домов обложки: N точек на модель, у каждой позиция, нормаль и вид (окно, дверь, панели…) */
+function makeHouseBuilder(N){
 const clampv=(v,a,b)=>Math.max(a,Math.min(b,v));
 const MODELS=[
  {name:'førm 01',L:6.5,porch:false,door:[-2.35,-1.3],wins:[[-.15,2.85]]},
@@ -471,6 +457,253 @@ function buildModel(M){
     out.push({p,n,kind});}
   return out;
 }
+return {MODELS,buildModel};
+}
+
+/* обложка (WebGL2, по мотивам Framer «Particle Image»): дом из десятков тысяч точек стоит в повороте три четверти,
+   медленно покачивается и поворачивается к курсору. Курсор раздвигает точки, и они возвращаются с разной скоростью,
+   как песок. Смена модели — «взрыв»: точки разлетаются от центра и собираются в новый дом.
+   Поверх — метки на точках с живыми 3D-координатами, тонкие связи между ними и счётчик точек.
+   Всё считает видеокарта; если WebGL2 нет — работает старый рендер setupHud2D. */
+function setupHud() {
+  const hero = $(".hero.hud"), cv = hero && $(".hud-canvas", hero); if (!cv) return;
+  const gl = cv.getContext("webgl2", { antialias: false, premultipliedAlpha: true, alpha: true });
+  if (!gl) return setupHud2D();
+  const cta = $(".hud-cta", hero), chips = [...hero.querySelectorAll(".hud-models button")];
+  const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // оверлей с метками — обычный 2D-холст поверх точек
+  const ov = document.createElement("canvas"); ov.className = "hud-canvas hud-ov"; ov.setAttribute("aria-hidden", "true");
+  cv.after(ov); const oc = ov.getContext("2d");
+
+  const phone = innerWidth < 700;
+  const N = Math.round(phone ? 46000 : Math.min(90000, Math.max(50000, innerWidth * 60)));
+  const { MODELS, buildModel } = makeHouseBuilder(N);
+  const STRIDE = 7; // x y z  nx ny nz  яркость вида
+  const KA = k => (k === 1 || k === 2 ? .3 : k && k !== 6 ? 1 : .82) * (k === 6 ? .28 : 1);
+  const TG = [], VB = [];
+  const build = j => {
+    if (VB[j]) return; const pts = TG[j] = buildModel(MODELS[j]), a = new Float32Array(N * STRIDE);
+    for (let i = 0; i < N; i++) { const q = pts[i], o = i * STRIDE; a[o] = q.p[0]; a[o + 1] = q.p[1]; a[o + 2] = q.p[2]; a[o + 3] = q.n[0]; a[o + 4] = q.n[1]; a[o + 5] = q.n[2]; a[o + 6] = KA(q.kind); }
+    VB[j] = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, VB[j]); gl.bufferData(gl.ARRAY_BUFFER, a, gl.STATIC_DRAW);
+  };
+  build(0);
+  // у каждой точки свои случайные числа: фаза дыхания, размер, задержка, скорость возврата; и направление разлёта
+  const R = new Float32Array(N * 4), D = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    R[i * 4] = Math.random() * 6.283; R[i * 4 + 1] = .75 + Math.random() * .7; R[i * 4 + 2] = Math.random() * .35; R[i * 4 + 3] = Math.random();
+    let x, y, z, l; do { x = Math.random() * 2 - 1; y = Math.random() * 2 - 1; z = Math.random() * 2 - 1; l = x * x + y * y + z * z; } while (l > 1 || l < .01);
+    l = Math.sqrt(l); D[i * 3] = x / l; D[i * 3 + 1] = y / l; D[i * 3 + 2] = z / l;
+  }
+  const rb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, rb); gl.bufferData(gl.ARRAY_BUFFER, R, gl.STATIC_DRAW);
+  const db = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, db); gl.bufferData(gl.ARRAY_BUFFER, D, gl.STATIC_DRAW);
+  const sb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, sb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(N * 2), gl.DYNAMIC_DRAW);
+
+  const VS = `#version 300 es
+  in vec3 aA; in vec3 aNA; in float aFA; in vec3 aB; in vec3 aNB; in float aFB; in vec4 aR; in vec3 aD; in vec2 aS;
+  uniform mat3 uRot; uniform vec2 uRes, uC; uniform float uScale, uCam, uT, uMorph, uAsm, uHasS, uPre, uDPR, uPushR, uPushA;
+  uniform vec2 uM[6];
+  out float vA;
+  float ease(float t){ return t < .5 ? 4.*t*t*t : 1. - pow(-2.*t + 2., 3.) / 2.; }
+  void main(){
+    vec3 p = aA, n = aNA; float af = aFA, g = 1.;
+    if (uMorph >= 0.) {
+      float e = ease(clamp((uMorph - aR.z * .5) / (1. - aR.z * .5), 0., 1.));
+      p = mix(aA, aB, e); n = e < .5 ? aNA : aNB; af = e < .5 ? aFA : aFB;
+      vec3 c = mix(aA, aB, .5); vec3 dir = normalize(c + aD * 1.6 + vec3(0., .001, 0.));
+      p += dir * sin(3.14159 * e) * (1.5 + aR.w * 2.1);          // взрыв: от центра наружу и обратно
+    } else p *= 1. + sin(uT * 1.3 + aR.x) * .02;                // дыхание
+    if (uAsm >= 0.) {                                            // сборка: точки слетаются к дому
+      g = ease(clamp((uAsm - aR.z) / (1. - aR.z), 0., 1.));
+      if (uHasS < .5) p = mix(p + normalize(p + aD * 2.) * (7. + aR.w * 6.), p, g);
+    }
+    vec3 v = uRot * p; float f = uCam / (uCam - v.z);
+    vec2 s = uC + vec2(v.x, -v.y) * f * uScale;
+    // курсор раздвигает точки; каждая «помнит» курсор со своим запаздыванием — возвращаются вразнобой, как песок
+    float k = aR.w * 4.99; int i = int(k); vec2 m = mix(uM[i], uM[i + 1], fract(k));
+    vec2 d = s - m; float d2 = dot(d, d), r2 = uPushR * uPushR;
+    if (d2 < r2) { float q = 1. - d2 / r2; s += d / sqrt(d2 + 1.) * q * q * uPushA * (.6 + aR.w * .8); }
+    if (uAsm >= 0. && uHasS > .5) s = mix(aS, s, g);
+    vec3 nv = uRot * n;
+    float fz = clamp((nv.z + .35) / .6, 0., 1.); fz = fz * fz * (3. - 2. * fz);
+    float lam = max(dot(nv, normalize(vec3(-.5, .6, .62))), 0.);  // свет сверху слева
+    vA = af * (.32 + .68 * (.55 * fz + .45 * lam)) * (uHasS > .5 ? 1. : g);
+    float big = aR.y * f > 1.6 ? 1. : 0.;
+    gl_PointSize = (2. + big) * (uPre > .5 ? 2.6 : 1.);
+    gl_Position = vec4(s.x / uRes.x * 2. - 1., 1. - s.y / uRes.y * 2., clamp(-v.z / 24. + uPre * .016, -1., 1.), 1.);
+  }`;
+  const FS = `#version 300 es
+  precision mediump float; in float vA; uniform float uK; out vec4 o;
+  void main(){ float a = vA * uK; o = vec4(vec3(.922, .949, .965) * a, a); }`;
+  const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(s); return s; };
+  let prog;
+  try { prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw gl.getProgramInfoLog(prog); }
+  catch (e) { console.warn(e); ov.remove(); return setupHud2D(); }
+  gl.useProgram(prog);
+  const U = {}; ["uRot", "uRes", "uC", "uScale", "uCam", "uT", "uMorph", "uAsm", "uHasS", "uPre", "uDPR", "uPushR", "uPushA", "uM", "uK"].forEach(n => (U[n] = gl.getUniformLocation(prog, n)));
+  const L = n => gl.getAttribLocation(prog, n);
+  const bindModel = (j, pre) => {
+    gl.bindBuffer(gl.ARRAY_BUFFER, VB[j]); const B = STRIDE * 4;
+    gl.enableVertexAttribArray(L("a" + pre)); gl.vertexAttribPointer(L("a" + pre), 3, gl.FLOAT, false, B, 0);
+    gl.enableVertexAttribArray(L("aN" + pre)); gl.vertexAttribPointer(L("aN" + pre), 3, gl.FLOAT, false, B, 12);
+    gl.enableVertexAttribArray(L("aF" + pre)); gl.vertexAttribPointer(L("aF" + pre), 1, gl.FLOAT, false, B, 24);
+  };
+  const attr = (b, n, k) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(L(n)); gl.vertexAttribPointer(L(n), k, gl.FLOAT, false, 0, 0); };
+  attr(rb, "aR", 4); attr(db, "aD", 3); attr(sb, "aS", 2);
+
+  let W = 0, H = 0, DPR = 1;
+  const resize = () => {
+    DPR = Math.min(2, devicePixelRatio || 1); W = Math.round(hero.clientWidth * DPR); H = Math.round(hero.clientHeight * DPR);
+    cv.width = ov.width = W; cv.height = ov.height = H; gl.viewport(0, 0, W, H); kick();
+  };
+
+  // модели, сборка, переходы
+  const ASM = 1.5, MORPH = 2.1;
+  let cur = 0, nxt = 1, morphAt = -1, tNow = 0, asmAt = window.__preOn ? -1 : 0, hasS = 0, lastAct = -1;
+  const idle = window.requestIdleCallback || (f => setTimeout(f, 200));
+  const later = j => { if (j < MODELS.length) idle(() => { build(j); later(j + 1); }, { timeout: 3000 }); };
+  const startLater = () => setTimeout(() => later(1), (ASM + .3) * 1000);
+  if (asmAt === 0) startLater();
+  // прелоадер отдаёт экранные координаты своих белых пикселей: точки дома стартуют прямо из его колец
+  window.__startHouse = pts => {
+    if (asmAt >= 0) return; asmAt = tNow; startLater();
+    if (pts && pts.length) {
+      const r = hero.getBoundingClientRect(), a = new Float32Array(N * 2);
+      for (let i = 0; i < N; i++) { const k = (Math.random() * pts.length / 2 | 0) * 2; a[i * 2] = (pts[k] - r.left + (Math.random() - .5) * 1.5) * DPR; a[i * 2 + 1] = (pts[k + 1] - r.top + (Math.random() - .5) * 1.5) * DPR; }
+      gl.bindBuffer(gl.ARRAY_BUFFER, sb); gl.bufferData(gl.ARRAY_BUFFER, a, gl.DYNAMIC_DRAW); hasS = 1;
+    }
+    kick();
+  };
+  const ready = () => asmAt >= 0 && tNow > asmAt + ASM && morphAt < 0;
+  const goTo = i => { if (!ready() || i === cur) return; build(i); nxt = i; morphAt = tNow; kick(); };
+  chips.forEach((b, i) => b.addEventListener("click", () => goTo(i)));
+
+  // вид: три четверти сверху, лёгкое покачивание, поворот к курсору, перетаскивание
+  const BASE_YAW = -.62, BASE_PITCH = -.24;
+  let yaw = BASE_YAW, pitch = BASE_PITCH, dragYaw = 0, dragPitch = 0, drag = null, inside = false, mx = -1e5, my = -1e5, nx = 0, ny = 0;
+  const hist = new Float32Array(12).fill(-1e5); let histT = 0;
+  hero.addEventListener("pointerdown", e => { if (e.target.closest("a,button")) return; drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY }; hero.classList.add("drag"); hero.setPointerCapture(e.pointerId); });
+  hero.addEventListener("pointermove", e => {
+    const r = hero.getBoundingClientRect(); inside = true; mx = (e.clientX - r.left) * DPR; my = (e.clientY - r.top) * DPR;
+    nx = (e.clientX - r.left) / r.width * 2 - 1; ny = (e.clientY - r.top) / r.height * 2 - 1;
+    if (drag) { dragYaw += (e.clientX - drag.x) * .008; dragPitch = clampv(dragPitch + (e.clientY - drag.y) * .004, -.6, .5); drag.x = e.clientX; drag.y = e.clientY; }
+    kick();
+  });
+  hero.addEventListener("pointerleave", () => { inside = false; mx = my = -1e5; nx = ny = 0; });
+  const up = e => {
+    if (drag && e.type === "pointerup" && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) goTo((cur + 1) % MODELS.length);
+    drag = null; hero.classList.remove("drag");
+  };
+  hero.addEventListener("pointerup", up); hero.addEventListener("pointercancel", up);
+  const clampv = (v, a, b) => Math.max(a, Math.min(b, v));
+  const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+  // оверлей: три метки сидят на точках дома и перескакивают между ними, координаты — живые, в метрах модели
+  const MK = phone ? 2 : 3, marks = [];
+  const pickPt = j => { const pts = TG[j]; for (let t = 0; t < 40; t++) { const i = Math.random() * N | 0, k = pts[i].kind; if (k !== 6 && pts[i].n[2] > -.5) return i; } return Math.random() * N | 0; };
+  const fmt = v => (v <= -.005 ? "−" : " ") + Math.abs(v).toFixed(2);
+  const nf = new Intl.NumberFormat("ru-RU");
+  let ovA = 0;
+
+  let rot = new Float32Array(9), t0 = performance.now(), last = t0, raf = 0, onScreen = true;
+  const kick = () => { if (!raf && onScreen) { last = performance.now(); raf = requestAnimationFrame(loop); } };
+  function loop(now) {
+    raf = 0; if (!onScreen) return;
+    const dt = Math.min(.05, (now - last) / 1000); last = now; const tt = (now - t0) / 1000; tNow = tt;
+    // фазы
+    let morph = -1, asm = -1;
+    if (asmAt >= 0 && tt < asmAt + ASM && !RM) asm = (tt - asmAt) / ASM;
+    if (morphAt >= 0) { morph = (tt - morphAt) / MORPH; if (morph >= 1 || RM) { cur = nxt; morphAt = -1; morph = -1; } }
+    const act = morphAt >= 0 ? nxt : cur;
+    if (act !== lastAct) { lastAct = act; chips.forEach((b, i) => b.setAttribute("aria-pressed", String(i === act))); if (cta && chips[act]) cta.href = `${cta.dataset.base}?m=${chips[act].dataset.m}`; }
+    // поворот: база три четверти + покачивание + к курсору + перетаскивание, всё с инерцией
+    const ts = asmAt < 0 ? 0 : Math.max(0, tt - asmAt), sway = RM ? 0 : Math.sin(ts * .28) * .16 * Math.min(1, ts / 3);
+    const ty = BASE_YAW + sway + nx * .26 + dragYaw, tp = BASE_PITCH + ny * .1 + dragPitch, k = 1 - Math.pow(.02, dt);
+    yaw += (ty - yaw) * k; pitch += (tp - pitch) * k;
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    // R = Rx(pitch)·Ry(yaw), в column-major для GLSL
+    rot.set([cy, sp * sy, -cp * sy, 0, cp, sp, sy, -sp * cy, cp * cy]);
+    const narrow = W / DPR < 700, scale = Math.min(W * (narrow ? .125 : .066), H * .108), cxp = W * .5, cyp = H * (narrow ? .56 : .6), cam = 28;
+    // история курсора: 6 точек за ~0.4 с — у каждой частицы своё запаздывание
+    if (now - histT > 60) { histT = now; hist.copyWithin(2, 0, 10); }
+    hist[0] = inside ? mx : -1e5; hist[1] = inside ? my : -1e5;
+
+    gl.clearColor(0, 0, 0, 0); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    if (asmAt >= 0) {
+      gl.uniformMatrix3fv(U.uRot, false, rot); gl.uniform2f(U.uRes, W, H); gl.uniform2f(U.uC, cxp, cyp);
+      gl.uniform1f(U.uScale, scale); gl.uniform1f(U.uCam, cam); gl.uniform1f(U.uT, tt); gl.uniform1f(U.uMorph, morph);
+      gl.uniform1f(U.uAsm, asm); gl.uniform1f(U.uHasS, hasS); gl.uniform1f(U.uDPR, DPR);
+      gl.uniform1f(U.uPushR, 95 * DPR); gl.uniform1f(U.uPushA, 34 * DPR); gl.uniform2fv(U.uM, hist);
+      gl.uniform1f(U.uK, DPR > 1 ? .62 : .5);
+      bindModel(cur, "A"); bindModel(morphAt >= 0 ? nxt : cur, "B");
+      const occ = asm < 0 || asm > .6;
+      gl.enable(gl.DEPTH_TEST);
+      if (occ) { // сначала только глубина, крупными точками и чуть дальше: передняя стена закрывает заднюю даже в просветах
+        gl.colorMask(false, false, false, false); gl.depthMask(true); gl.depthFunc(gl.LESS); gl.disable(gl.BLEND);
+        gl.uniform1f(U.uPre, 1); gl.drawArrays(gl.POINTS, 0, N);
+      }
+      gl.colorMask(true, true, true, true); gl.depthMask(false); gl.depthFunc(occ ? gl.LEQUAL : gl.ALWAYS);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+      gl.uniform1f(U.uPre, 0); gl.drawArrays(gl.POINTS, 0, N);
+    }
+
+    // оверлей
+    oc.clearRect(0, 0, W, H);
+    const showOv = asmAt >= 0 && asm < 0 && morphAt < 0;
+    ovA += ((showOv ? 1 : 0) - ovA) * Math.min(1, dt * 5);
+    if (ovA > .01) {
+      const pts = TG[cur], br = 1;
+      const proj = p => { const x = p[0] * br, y = p[1] * br, z = p[2] * br; const X = cy * x + sy * z, Y0 = y, Z0 = -sy * x + cy * z; const Y = cp * Y0 - sp * Z0, Z = sp * Y0 + cp * Z0; const f = cam / (cam - Z); return [cxp + X * f * scale, cyp - Y * f * scale]; };
+      while (marks.length < MK) marks.push({ a: pickPt(cur), b: -1, t: 0, next: tt + 1 + marks.length * .7 });
+      const S = [];
+      for (const m of marks) {
+        if (m.b < 0 && tt > m.next) { m.b = pickPt(cur); m.t = 0; }
+        let p = pts[m.a].p;
+        if (m.b >= 0) { m.t = Math.min(1, m.t + dt / .55); const e = ease(m.t), q = pts[m.b].p; p = [p[0] + (q[0] - p[0]) * e, p[1] + (q[1] - p[1]) * e, p[2] + (q[2] - p[2]) * e]; if (m.t >= 1) { m.a = m.b; m.b = -1; m.next = tt + 1.6 + Math.random() * 1.8; } }
+        S.push([proj(p), p]);
+      }
+      oc.globalAlpha = ovA; oc.lineWidth = DPR; oc.strokeStyle = "rgba(243,242,240,.35)";
+      oc.beginPath(); S.forEach(([s], i) => (i ? oc.lineTo(s[0], s[1]) : oc.moveTo(s[0], s[1]))); oc.stroke();
+      oc.font = `${(phone ? 9.5 : 11) * DPR}px "JetBrains Mono", ui-monospace, Menlo, monospace`; oc.textBaseline = "middle";
+      const sz = 9 * DPR;
+      S.forEach(([s, p]) => {
+        oc.strokeStyle = "rgba(243,242,240,.9)"; oc.strokeRect(Math.round(s[0] - sz / 2) + .5, Math.round(s[1] - sz / 2) + .5, sz, sz);
+        oc.fillStyle = "rgba(243,242,240,.9)"; oc.fillRect(Math.round(s[0]) - DPR / 2, Math.round(s[1]) - DPR / 2, DPR, DPR);
+        const tx = `x${fmt(p[0])}  y${fmt(p[1])}  z${fmt(p[2])}`;
+        const tw = oc.measureText(tx).width, lx = s[0] + sz + tw > W - 12 * DPR ? s[0] - sz - tw : s[0] + sz; // у края — подпись слева от метки
+        oc.fillStyle = "rgba(11,12,13,.6)"; oc.fillRect(lx - 3 * DPR, s[1] - sz * 1.1 - 8 * DPR, tw + 6 * DPR, 16 * DPR);
+        oc.fillStyle = "rgba(243,242,240,.8)"; oc.fillText(tx, lx, s[1] - sz * 1.1);
+      });
+      const s0 = S[0][0]; oc.fillStyle = "rgba(243,242,240,.5)"; oc.textAlign = s0[0] > W * .7 ? "right" : "left";
+      oc.fillText(`${nf.format(N)} ${document.documentElement.lang==="ru"?"точек":"points"}`, s0[0] > W * .7 ? s0[0] - sz : s0[0] + sz, s0[1] + sz * 1.2); oc.textAlign = "left";
+      oc.globalAlpha = 1;
+    }
+    if (!RM || morphAt >= 0 || asm >= 0 || Math.abs(ty - yaw) + Math.abs(tp - pitch) > 1e-4) raf = requestAnimationFrame(loop);
+  }
+  new ResizeObserver(resize).observe(hero); resize();
+  new IntersectionObserver(es => { onScreen = es[0].isIntersecting; if (onScreen) kick(); }).observe(hero);
+  // до старта прелоадера ждём; после — крутимся постоянно (дом покачивается)
+  const wait = () => { if (asmAt < 0) return setTimeout(wait, 100); kick(); }; wait();
+}
+
+
+/* обложка: тысячи светящихся точек сначала текут по петле, потом собираются в дом.
+   Клик по дому или кнопки 01–04 переключают модель, частицы перетекают в новую форму.
+   Дом можно повернуть мышкой; рисуем в пиксельный буфер, чтобы десятки тысяч точек шли плавно. */
+function setupHud2D() {
+  const hero = $(".hero.hud"); if (!hero || !$(".hud-canvas", hero)) return;
+
+const frame=hero,cv=$(".hud-canvas",hero),ctx=cv.getContext('2d'),stageEl={textContent:''},cta=$(".hud-cta",hero);
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let W=0,H=0,DPR=1;
+let img,px32,alpha,zb,PX,zb2=null,zt=null,bb=null;const BASE=(235<<16)|(242<<8)|246;
+// рисуем в реальных пикселях экрана (на ретине ×2), иначе точки мыльные; на очень больших экранах ×1.5, чтобы не тормозило
+const resize=()=>{const cw=frame.clientWidth,ch=frame.clientHeight;let d=Math.min(2,window.devicePixelRatio||1);if(cw*ch*d*d>3.2e6)d=Math.max(1,Math.min(d,Math.sqrt(3.2e6/(cw*ch))));DPR=d;bb=null;W=Math.round(cw*DPR);H=Math.round(ch*DPR);cv.width=W;cv.height=H;img=ctx.createImageData(W,H);px32=new Uint32Array(img.data.buffer);alpha=new Uint16Array(W*H);};
+new ResizeObserver(resize).observe(frame);resize();
+
+/* ---------- four models from the sketch (rounded shells, solar roof, door + lock, windows) ---------- */
+const N=Math.round(Math.min(85000,Math.max(40000,innerWidth*58)));
+const clampv=(v,a,b)=>Math.max(a,Math.min(b,v));
+const {MODELS,buildModel}=makeHouseBuilder(N);
 // сразу строим только первую модель, остальные три — потом, в паузах, чтобы страница открывалась быстро
 const TG=MODELS.map((M,j)=>j?null:buildModel(M));
 /* ---------- knot (trefoil) the cloud flows along before it becomes the house ---------- */
