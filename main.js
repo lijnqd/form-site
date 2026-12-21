@@ -306,18 +306,21 @@ function setupCursor() {
   let x = 0, y = 0, tx = 0, ty = 0, on = false;
   addEventListener("pointermove", e => {
     if (e.pointerType !== "mouse") return;
-    tx = e.clientX; ty = e.clientY; if (!on) { x = tx; y = ty; on = true; c.classList.add("on"); }
+    tx = e.clientX; ty = e.clientY; if (!on) { x = tx; y = ty; on = true; c.classList.add("on"); } kick();
     const t = e.target; c.classList.toggle("big", !!(t && t.closest && t.closest("a, button, [role=slider], label, input")));
   }, { passive: true });
   document.addEventListener("mouseout", e => { if (!e.relatedTarget) { on = false; c.classList.remove("on"); } });
   const k = reduced ? 1 : .24;
+  // крутимся только пока курсор догоняет мышь; в покое цикл спит
+  let raf = 0, txt = "";
   const loop = () => {
     x += (tx - x) * k; y += (ty - y) * k;
     c.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
-    label.textContent = `X ${pad(tx)}  Y ${pad(ty + scrollY)}`;
-    requestAnimationFrame(loop);
+    const s = `X ${pad(tx)}  Y ${pad(ty + scrollY)}`; if (s !== txt) label.textContent = txt = s;
+    raf = Math.abs(tx - x) + Math.abs(ty - y) > .3 ? requestAnimationFrame(loop) : 0;
   };
-  requestAnimationFrame(loop);
+  const kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
+  addEventListener("scroll", () => on && kick(), { passive: true });
 }
 setupCursor();
 
@@ -337,10 +340,10 @@ function setupContours() {
   const noise = (x, y, z) => { const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), u = fade(x - X), v = fade(y - Y), w = fade(z - Z);
     return lerp(lerp(lerp(h(X, Y, Z), h(X + 1, Y, Z), u), lerp(h(X, Y + 1, Z), h(X + 1, Y + 1, Z), u), v),
                 lerp(lerp(h(X, Y, Z + 1), h(X + 1, Y, Z + 1), u), lerp(h(X, Y + 1, Z + 1), h(X + 1, Y + 1, Z + 1), u), v), w); };
-  const STEP = 8, LEVELS = 16, SC = .0042;
+  const STEP = 11, LEVELS = 16, SC = .0042;
   let w = 0, hgt = 0, cols = 0, rows = 0, f = null, dpr = 1, t = 0, mx = -1e4, my = -1e4, sx = -1e4, sy = -1e4, lift = 0;
   const resize = () => {
-    dpr = Math.min(2, window.devicePixelRatio || 1); w = root.offsetWidth; hgt = root.offsetHeight;
+    dpr = Math.min(1.25, window.devicePixelRatio || 1); w = root.offsetWidth; hgt = root.offsetHeight;
     cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr); cv.style.width = w + "px"; cv.style.height = hgt + "px";
     cols = Math.ceil(w / STEP) + 1; rows = Math.ceil(hgt / STEP) + 1; f = new Float32Array(cols * rows);
     draw();
@@ -386,7 +389,7 @@ function setupContours() {
     if (!on) { raf = 0; return; }
     raf = requestAnimationFrame(tick);
     const dt = Math.min(.05, (now - (last || now)) / 1000); last = now; acc += dt;
-    if (acc < 1 / 30) return; // 30 кадров в секунду достаточно для медленного рельефа
+    if (acc < 1 / 24) return; // 24 кадра в секунду достаточно для медленного рельефа
     t += acc * .05;
     const inside = mx > -1e3; lift += ((inside ? 1 : 0) - lift) * Math.min(1, acc * 3);
     if (inside) { sx += (mx - sx) * Math.min(1, acc * 6); sy += (my - sy) * Math.min(1, acc * 6); }
@@ -397,11 +400,11 @@ function setupContours() {
 setupContours();
 
 /* размытие у верхнего края экрана, под хедером: контент, уходя наверх, плавно расплывается.
-   Четыре слоя backdrop-filter с нарастающим блюром, каждый проявляется маской чуть ниже предыдущего */
+   Два слоя backdrop-filter (лёгкий и сильный), сильный проявляется маской выше: так же плавно, но вдвое дешевле */
 (function setupEdgeBlur() {
   const el = document.createElement("div");
   el.className = "edge-blur"; el.setAttribute("aria-hidden", "true");
-  el.innerHTML = "<i></i><i></i><i></i><i></i>";
+  el.innerHTML = "<i></i><i></i>";
   document.body.appendChild(el);
 })();
 
@@ -414,13 +417,13 @@ function setupHud() {
 const frame=hero,cv=$(".hud-canvas",hero),ctx=cv.getContext('2d'),stageEl={textContent:''},cta=$(".hud-cta",hero);
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let W=0,H=0,DPR=1;
-let img,px32,alpha,zb,PX,zb2=null;const BASE=(235<<16)|(242<<8)|246;
+let img,px32,alpha,zb,PX,zb2=null,zt=null,bb=null;const BASE=(235<<16)|(242<<8)|246;
 // рисуем в реальных пикселях экрана (на ретине ×2), иначе точки мыльные; на очень больших экранах ×1.5, чтобы не тормозило
-const resize=()=>{const cw=frame.clientWidth,ch=frame.clientHeight,d=Math.min(2,window.devicePixelRatio||1);DPR=d;W=Math.round(cw*DPR);H=Math.round(ch*DPR);cv.width=W;cv.height=H;img=ctx.createImageData(W,H);px32=new Uint32Array(img.data.buffer);alpha=new Uint16Array(W*H);};
+const resize=()=>{const cw=frame.clientWidth,ch=frame.clientHeight;let d=Math.min(2,window.devicePixelRatio||1);if(cw*ch*d*d>3.2e6)d=Math.max(1,Math.min(d,Math.sqrt(3.2e6/(cw*ch))));DPR=d;bb=null;W=Math.round(cw*DPR);H=Math.round(ch*DPR);cv.width=W;cv.height=H;img=ctx.createImageData(W,H);px32=new Uint32Array(img.data.buffer);alpha=new Uint16Array(W*H);};
 new ResizeObserver(resize).observe(frame);resize();
 
 /* ---------- four models from the sketch (rounded shells, solar roof, door + lock, windows) ---------- */
-const N=Math.round(Math.min(120000,Math.max(50000,innerWidth*80)));
+const N=Math.round(Math.min(85000,Math.max(40000,innerWidth*58)));
 const clampv=(v,a,b)=>Math.max(a,Math.min(b,v));
 const MODELS=[
  {name:'førm 01',L:6.5,porch:false,door:[-2.35,-1.3],wins:[[-.15,2.85]]},
@@ -496,7 +499,36 @@ const goTo=i=>{ensure(i);if(morphAt>=0||asmAt<0||tNow<asmAt+ASM||i===cur)return;
 chips.forEach((b,i)=>b.addEventListener('click',()=>goTo(i)));
 const up=e=>{if(dragging&&e.type==='pointerup'&&Math.hypot(e.clientX-dragging.sx,e.clientY-dragging.sy)<6&&morphAt<0&&asmAt>=0&&tNow>asmAt+ASM){goTo((cur+1)%MODELS.length);}dragging=null;frame.classList.remove('drag');};frame.addEventListener('pointerup',up);frame.addEventListener('pointercancel',up);
 
-const t0=performance.now();let last=t0;let lastRaw=t0,fa=16,fc=0,thin=0;
+/* быстрый путь для режима «дом стоит» (почти всё время): все данные точек лежат в плоских Float32Array,
+   без объектов и вложенных массивов — так цикл по десяткам тысяч точек в разы быстрее */
+let HC=null;
+function holdFast(m,tt,cy,sy,cp,sp,cx,cyy,scale,cam,gw,gh,GS){
+  const n=P.length;
+  if(!HC||HC.n!==n||HC.m!==m||HC.dirty){
+    const T=new Float32Array(n*3),Nn=new Float32Array(n*3),A=new Float32Array(n),PH=new Float32Array(n),S=new Float32Array(n),D=HC&&HC.n===n?HC.D:new Float32Array(n*4);
+    for(let i=0;i<n;i++){const q=P[i],t=q.tg[m],nv=q.nm[m],hl=q.kd[m];T[i*3]=t[0];T[i*3+1]=t[1];T[i*3+2]=t[2];Nn[i*3]=nv[0];Nn[i*3+1]=nv[1];Nn[i*3+2]=nv[2];
+      A[i]=(hl===1||hl===2?.3:hl&&hl!==6?1:.82)*(hl===6?.28:1);PH[i]=q.ph;S[i]=q.s;
+      if(!(HC&&HC.n===n)){D[i*4]=q.x;D[i*4+1]=q.y;D[i*4+2]=q.vx;D[i*4+3]=q.vy;}}
+    HC={n,m,T,Nn,A,PH,S,D,dirty:false,moving:true};
+  }
+  const {T,Nn,A,PH,S,D}=HC,mx=mouse.x,my=mouse.y,R2=4500*DPR*DPR,near=mx>-1e3,move=near||HC.moving,ph0=tt*1.3;let pi=0,still=true;
+  for(let i=0,k=0,d=0;i<n;i++,k+=3,d+=4){
+    const b=1+Math.sin(ph0+PH[i])*.02,x=T[k]*b,y=T[k+1]*b,z=T[k+2]*b;
+    let X=x*cy+z*sy,Z=-x*sy+z*cy;const Y=y*cp-Z*sp;Z=y*sp+Z*cp;
+    const f=cam/(cam-Z);let px=cx+X*f*scale,py=cyy-Y*f*scale;
+    if(move){let vx=D[d+2],vy=D[d+3];
+      if(near){const dx=px-mx,dy=py-my,d2=dx*dx+dy*dy;if(d2<R2){const g=(1-d2/R2)*1.6*DPR/Math.sqrt(d2+1);vx+=dx*g;vy+=dy*g;}}
+      vx*=.72;vy*=.72;const ox=(D[d]+vx)*.82,oy=(D[d+1]+vy)*.82;D[d]=ox;D[d+1]=oy;D[d+2]=vx;D[d+3]=vy;px+=ox;py+=oy;
+      if(still&&(ox*ox+oy*oy>.0004||vx*vx+vy*vy>.0004))still=false;}
+    let nZ=-Nn[k]*sy+Nn[k+2]*cy;nZ=Nn[k+1]*sp+nZ*cp;let fz=(nZ+.35)/.6;fz=fz<0?0:fz>1?1:fz;
+    const al=(.4+.6*fz*fz*(3-2*fz))*A[i];
+    PX[pi]=px;PX[pi+1]=py;PX[pi+2]=Z;PX[pi+3]=S[i]*f>1.6?-al:al;pi+=4;
+    const gx=px/GS|0,gy=py/GS|0;if(gx>=0&&gy>=0&&gx<gw&&gy<gh){const c=gy*gw+gx;if(Z>zb[c])zb[c]=Z;}
+  }
+  HC.moving=!still||near;
+  return pi;
+}
+const t0=performance.now();let last=t0,skip=false,lastAct=-1;let lastRaw=t0,fa=16,fc=0,thin=0;
 function frameLoop(now){
   if(!onScreen){raf=0;return;}
   const dt=Math.min(.05,(now-last)/1000);last=now;const tt=(now-t0)/1000;tNow=tt;
@@ -511,15 +543,18 @@ function frameLoop(now){
   else if(morphAt>=0){u=(tt-morphAt)/MORPH;if(u>=1){cur=nxt;morphAt=-1;mode='hold';iA=cur;label=MODELS[cur].name;}else{mode='morph';label=MODELS[cur].name+' → '+MODELS[nxt].name;}}
   else{mode='hold';label=MODELS[cur].name;}
   stageEl.textContent=label;
-  const act=morphAt>=0?nxt:cur;chips.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===act)));if(cta&&chips[act])cta.href=`${cta.dataset.base}?m=${chips[act].dataset.m}`;
+  const act=morphAt>=0?nxt:cur;if(act!==lastAct){lastAct=act;chips.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===act)));if(cta&&chips[act])cta.href=`${cta.dataset.base}?m=${chips[act].dataset.m}`;}
+  // в покое (дом стоит, мышь не трогает) хватает 30 кадров в секунду: дом еле покачивается
+  const calm=mode==='hold'&&!dragging&&mouse.x<-1e3;if(calm&&(skip=!skip)){raf=requestAnimationFrame(frameLoop);return;}
   const solid=mode==='knot'?0:mode==='asm'?u:1;
   yaw+=dt*.25*(1-solid);// дом собирается анфас, прямо в камеру; лёгкое покачивание начинается только после сборки
   const ts=asmAt<0?0:Math.max(0,tt-asmAt-ASM),sway=Math.sin(ts*.3)*.5*Math.min(1,ts/4);
   const ry=sway+dragYaw,cy=Math.cos(ry),sy=Math.sin(ry),cp=Math.cos(pitch),sp=Math.sin(pitch);
   const nw_=W/DPR<700,scale=Math.min(W*(nw_?.1:.082),H*.125), cx=W*.5, cyy=H*(nw_?.55:.61), cam=16;
-  alpha.fill(0);
   const GS=Math.round(4*DPR),gw=Math.ceil(W/GS),gh=Math.ceil(H/GS);if(!zb||zb.length!==gw*gh)zb=new Float32Array(gw*gh);zb.fill(-1e9);
   if(!PX||PX.length!==P.length*4)PX=new Float32Array(P.length*4);let pi=0;
+  if(mode==='hold'){pi=holdFast(iA,tt,cy,sy,cp,sp,cx,cyy,scale,cam,gw,gh,GS);}
+  else{if(HC)HC.dirty=true;
   for(const q of P){
     q.t+=q.sp*dt*(1-solid*.9);
     const br=Math.sin(tt*1.3+q.ph)*.02;let x,y,z,hl,nv,nw;
@@ -542,10 +577,20 @@ function frameLoop(now){
     const sz=q.s*f, al=hl===6?a*.28:a;
     PX[pi]=px;PX[pi+1]=py;PX[pi+2]=Z;PX[pi+3]=al*(sz>1.6?-1:1);pi+=4;
     const gx=px/GS|0,gy=py/GS|0;if(gx>=0&&gy>=0&&gx<gw&&gy<gh){const c=gy*gw+gx;if(Z>zb[c])zb[c]=Z;}
-  }
+  }}
   const occ=solid>.6;
   // глубину расширяем на соседние ячейки: передняя стена закрывает всё, что за ней, даже в просветах между точками
-  if(occ){if(!zb2||zb2.length!==zb.length)zb2=new Float32Array(zb.length);for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){let mx=-1e9;for(let yy=y-1;yy<=y+1;yy++){if(yy<0||yy>=gh)continue;const r=yy*gw;for(let xx=x-1;xx<=x+1;xx++){if(xx<0||xx>=gw)continue;const z=zb[r+xx];if(z>mx)mx=z;}}zb2[y*gw+x]=mx;}}
+
+  // рисуем только в прямоугольнике, где есть точки (плюс прошлый кадр, чтобы стереть хвосты): весь экран каждый кадр не трогаем
+  let x0=W,y0=H,x1=0,y1=0;for(let j=0;j<pi;j+=4){const px=PX[j],py=PX[j+1];if(px<x0)x0=px;if(px>x1)x1=px;if(py<y0)y0=py;if(py>y1)y1=py;}
+  x0=Math.max(0,x0-4|0);y0=Math.max(0,y0-4|0);x1=Math.min(W,(x1|0)+5);y1=Math.min(H,(y1|0)+5);
+  const nb=x1>x0&&y1>y0?[x0,y0,x1,y1]:[0,0,0,0];const ub=bb?[Math.min(bb[0],nb[0]),Math.min(bb[1],nb[1]),Math.max(bb[2],nb[2]),Math.max(bb[3],nb[3])]:[0,0,W,H];
+  for(let y=ub[1];y<ub[3];y++)alpha.fill(0,y*W+ub[0],y*W+ub[2]);
+  // расширение глубины 3×3 — раздельно по строкам и столбцам и только там, где есть точки
+  if(occ){if(!zb2||zb2.length!==zb.length){zb2=new Float32Array(zb.length);zt=new Float32Array(zb.length);}
+    const ga=Math.max(0,(x0/GS|0)-1),gb=Math.min(gw,(x1/GS|0)+2),ha=Math.max(0,(y0/GS|0)-1),hb=Math.min(gh,(y1/GS|0)+2);
+    for(let y=ha;y<hb;y++){const r=y*gw;for(let x=ga;x<gb;x++){let m=zb[r+x];if(x>0&&zb[r+x-1]>m)m=zb[r+x-1];if(x<gw-1&&zb[r+x+1]>m)m=zb[r+x+1];zt[r+x]=m;}}
+    for(let y=ha;y<hb;y++){const r=y*gw;for(let x=ga;x<gb;x++){let m=zt[r+x];if(y>ha&&zt[r-gw+x]>m)m=zt[r-gw+x];if(y<hb-1&&zt[r+gw+x]>m)m=zt[r+gw+x];zb2[r+x]=m;}}}
   const ZB=occ?zb2:zb;
   for(let j=0;j<pi;j+=4){const px=PX[j],py=PX[j+1],Z=PX[j+2];let al=PX[j+3];const big=al<0;if(big)al=-al;
     const gx=px/GS|0,gy=py/GS|0;if(gx<0||gy<0||gx>=gw||gy>=gh)continue;
@@ -553,8 +598,8 @@ function frameLoop(now){
     // каждая точка — квадрат 2×2 (крупные 3×3): поверхность получается сплошнее
     const v=al*(DPR>1?170:120)|0,ix=px|0,iy=py|0,n=2+(big?1:0);  // на ретине точка = 1 css-пиксель: чётко
     for(let oy=0;oy<n;oy++){const yy=iy+oy;if(yy<0||yy>=H)continue;const row=yy*W;for(let ox=0;ox<n;ox++){const xx=ix+ox;if(xx<0||xx>=W)continue;alpha[row+xx]+=v;}}}
-  for(let i=0,L=alpha.length;i<L;i++){const a=alpha[i];px32[i]=a?((a>255?255:a)<<24|BASE)>>>0:0;}
-  ctx.putImageData(img,0,0);
+  for(let y=ub[1];y<ub[3];y++){const r=y*W;for(let i=r+ub[0],L=r+ub[2];i<L;i++){const a=alpha[i];px32[i]=a?((a>255?255:a)<<24|BASE)>>>0:0;}}
+  if(ub[2]>ub[0]&&ub[3]>ub[1])ctx.putImageData(img,0,0,ub[0],ub[1],ub[2]-ub[0],ub[3]-ub[1]);bb=nb;
   raf=requestAnimationFrame(frameLoop);
 }
 let onScreen=true,raf=requestAnimationFrame(frameLoop);
@@ -1117,13 +1162,17 @@ function frame(p) {
 }
 
 let raf = 0;
+let lastP = -1;
 function update() {
   raf = 0;
   const r = scene.getBoundingClientRect();
-  frame(reduced ? 3.999 : hcl(-r.top / (r.height - innerHeight), 0, .9999) * 4);
+  if (lastP >= 0 && (r.bottom < -innerHeight || r.top > innerHeight * 2)) return; // блок далеко: не пересобираем svg
+  const p = reduced ? 3.999 : hcl(-r.top / (r.height - innerHeight), 0, .9999) * 4;
+  if (Math.abs(p - lastP) < .0015) return; lastP = p;
+  frame(p);
 }
 addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(update); }, { passive: true });
-const ro = new ResizeObserver(update); ro.observe(svg);
+const ro = new ResizeObserver(() => { lastP = -1; update(); }); ro.observe(svg);
 update();
 
 }
