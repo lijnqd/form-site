@@ -20,7 +20,7 @@ const MODELS = {
   "22": {
     name: "førm 01", price: usd(65000), area: m2("22,7"), size: metres("6,5 × 3,5 × 3"), areaFull: about("22,7"), desc: DESC,
     rooms: ROOMS,
-    img: "module-22.webp", hero: "hero-22.webp", heroAR: "1416/625", plan: "plan3-22.webp", planW: 550, inter: ["int-bed-s.webp", "int-bath-s.webp"], dims: { w: metres("6,5"), h: [[metres("3,5"), 3.5]] },
+    img: "module-22.webp", hero: "hero-22b.webp", heroAR: "1600/750", plan: "plan3-22.webp", planW: 550, inter: ["int-bed-s.webp", "int-bath-s.webp"], dims: { w: metres("6,5"), h: [[metres("3,5"), 3.5]] },
     zones: ["bed", "kitchen", "bath", "living"]
   },
   "35": {
