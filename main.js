@@ -19,19 +19,19 @@ const MODELS = {
   "22": {
     name: "førm 01", price: usd(65000), area: m2("22,7"), size: metres("6,5 × 3,5 × 3"), areaFull: about("22,7"), desc: DESC,
     rooms: ROOMS,
-    img: "module-22.webp", hero: "hero-22.webp", heroAR: "1416/625", plan: "plan3-22.webp", planW: 550, inter: ["int-living.webp", "int-bath.webp"], dims: { w: metres("6,5"), h: [[metres("3,5"), 3.5]] },
+    img: "module-22.webp", hero: "hero-22.webp", heroAR: "1416/625", plan: "plan3-22.webp", planW: 550, inter: ["int-bed-s.webp", "int-bath-s.webp"], dims: { w: metres("6,5"), h: [[metres("3,5"), 3.5]] },
     zones: ["bed", "kitchen", "bath", "living"]
   },
   "35": {
     name: "førm 02", price: usd(70000), area: m2("35,75"), size: metres("6,5 × 5,5 × 3"), areaFull: about("35,75"), desc: VERANDA_DESC,
     rooms: [...ROOMS, VERANDA],
-    img: "module-35.webp", hero: "hero-35.webp", heroAR: "1416/574", plan: "plan3-35.webp", planW: 550, inter: ["int-living.webp", "int-bath.webp"], dims: { w: metres("6,5"), h: [[metres("3,5"), 3.5], [metres("2"), 2]] },
+    img: "module-35.webp", hero: "hero-35.webp", heroAR: "1416/574", plan: "plan3-35.webp", planW: 550, inter: ["int-bed-s.webp", "int-bath-s.webp"], dims: { w: metres("6,5"), h: [[metres("3,5"), 3.5], [metres("2"), 2]] },
     zones: ["bed", "kitchen", "bath", "living", "veranda"]
   },
   "36": {
     name: "førm 03", price: usd(120000), area: m2("36"), size: metres("10 × 3,5 × 3"), areaFull: about("36"), desc: DESC,
     rooms: ROOMS,
-    img: "module-36.webp", hero: "hero-36.webp", heroAR: "1416/661", plan: "plan3-36.webp", planW: 550, inter: ["int-living.webp", "int-bath.webp", "int-bed.webp"], dims: { w: metres("10"), h: [[metres("3,5"), 3.5]] },
+    img: "module-36.webp", hero: "hero-36.webp", heroAR: "1416/661", plan: "plan3-36.webp", planW: 550, inter: ["int-living-l.webp", "int-bath-l.webp"], dims: { w: metres("10"), h: [[metres("3,5"), 3.5]] },
     zones: ["bed", "kitchen", "bath", "living"]
   },
   "55": {
@@ -39,7 +39,7 @@ const MODELS = {
     desc: L("Самый большой модуль, с открытой верандой. Встроенная солнечная электростанция, умные системы безопасности и адаптивный нейромодуль.",
       "Our largest module, with an open veranda. Built-in solar power station, smart security systems and an adaptive neuro-module."),
     rooms: [...ROOMS, VERANDA],
-    img: "module-55.webp", hero: "hero-55.webp", heroAR: "1416/700", plan: "plan3-55.webp", planW: 550, inter: ["int-living.webp", "int-bath.webp", "int-bed.webp"], dims: { w: metres("10"), h: [[metres("3,5"), 3.5], [metres("2"), 2]] },
+    img: "module-55.webp", hero: "hero-55.webp", heroAR: "1416/700", plan: "plan3-55.webp", planW: 550, inter: ["int-living-l.webp", "int-bath-l.webp"], dims: { w: metres("10"), h: [[metres("3,5"), 3.5], [metres("2"), 2]] },
     zones: ["bed", "kitchen", "bath", "living", "veranda"]
   }
 };
@@ -95,8 +95,8 @@ if (window.Lenis && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
 }
 
 /* ---------- меню и заявка ---------- */
-function openLayer(id) { closeLayers(); const l = document.getElementById(id); if (!l) return; l.hidden = false; $$(".nav-list li", l).forEach((li, i) => { li.style.animationDelay = i * 60 + "ms"; }); document.body.style.overflow = "hidden"; window.lenis && lenis.stop(); const f = l.querySelector("input, .x"); f && f.focus(); }
-function closeLayers() { $$(".layer").forEach(l => (l.hidden = true)); document.body.style.overflow = ""; window.lenis && lenis.start(); }
+function openLayer(id) { if (id === "menu" && window.__mmOpen) return window.__mmOpen(); closeLayers(); const l = document.getElementById(id); if (!l) return; l.hidden = false; $$(".nav-list li", l).forEach((li, i) => { li.style.animationDelay = i * 60 + "ms"; }); document.body.style.overflow = "hidden"; window.lenis && lenis.stop(); const f = l.querySelector("input, .x"); f && f.focus(); }
+function closeLayers() { window.__mmClose && window.__mmClose(); $$(".layer").forEach(l => (l.hidden = true)); document.body.style.overflow = ""; window.lenis && lenis.start(); }
 
 document.addEventListener("click", e => {
   if (e.target.classList && e.target.classList.contains("layer")) { closeLayers(); return; }
@@ -1184,9 +1184,61 @@ function rollify(el) {
   host.classList.add("roll");
 }
 function setupRoll(root = document) { $$(ROLL_SEL, root).forEach(rollify); }
+/* меню (по мотивам Framer «Morphed Menu»): кнопка Menu перетекает в панель на пружине, пункты появляются
+   по очереди, внизу — язык и ссылка студии с подчёркиванием. Закрывается крестиком, Esc, кликом мимо и по пункту. */
+function setupMorphMenu() {
+  const src = document.getElementById("menu"), btn = $(".menu-btn"), list = src && $(".nav-list", src);
+  if (!src || !btn || !list) return;
+  const ru = document.documentElement.lang === "ru";
+  const p = document.createElement("div");
+  p.className = "mm"; p.hidden = true; p.setAttribute("role", "dialog"); p.setAttribute("aria-modal", "true"); p.setAttribute("aria-label", ru ? "Меню" : "Menu");
+  p.innerHTML = `<div class="mm-in"><div class="mm-head"><span class="mm-t">${ru ? "Меню" : "Menu"}</span><button class="mm-x" type="button" aria-label="${ru ? "Закрыть" : "Close"}"><svg width="16" height="16"><use href="#i-x"/></svg></button></div></div>`;
+  const inner = $(".mm-in", p); inner.appendChild(list);
+  const foot = document.createElement("div"); foot.className = "mm-foot";
+  $$(".lang a").forEach(a => { const l = document.createElement("a"); l.href = a.href; l.textContent = a.lang === "ru" ? "Русский" : "English"; if (a.classList.contains("on")) l.className = "on"; foot.appendChild(l); });
+  const st = document.createElement("a"); st.href = "https://designluno.com"; st.target = "_blank"; st.rel = "noopener"; st.textContent = "lunö studio"; foot.appendChild(st);
+  inner.appendChild(foot); document.body.appendChild(p); src.remove();
+  const items = [$(".mm-head", p), ...$$("li", list), foot];
+
+  // пружина как CSS linear(): затухающее колебание с небольшим перелётом
+  const spring = (() => { const pts = []; for (let i = 0; i <= 48; i++) { const t = i / 48 * 1.1, w = 9.5, z = .62; pts.push((1 - Math.exp(-z * w * t) * (Math.cos(w * Math.sqrt(1 - z * z) * t) + z / Math.sqrt(1 - z * z) * Math.sin(w * Math.sqrt(1 - z * z) * t))).toFixed(4)); } return `linear(${pts.join(",")})`; })();
+  const EASE = CSS.supports("animation-timing-function", "linear(0, 1)") ? spring : "cubic-bezier(.3,1.3,.5,1)";
+  let open = false, anim = null;
+  const rectOf = () => { const r = btn.getBoundingClientRect(); return { top: r.top, right: innerWidth - r.right, w: r.width, h: r.height }; };
+
+  function show() {
+    if (open) return; open = true;
+    const r = rectOf(), W = Math.min(440, innerWidth - 2 * Math.max(12, r.right));
+    Object.assign(p.style, { top: r.top + "px", right: r.right + "px", width: W + "px", height: "auto" }); inner.style.width = W + "px";
+    p.hidden = false; const H = Math.min(p.offsetHeight, innerHeight - r.top - 12);
+    btn.style.visibility = "hidden"; btn.setAttribute("aria-expanded", "true");
+    document.body.style.overflow = "hidden"; window.lenis && lenis.stop();
+    const dur = reduced ? 0 : 700;
+    anim && anim.cancel();
+    anim = p.animate([{ width: r.w + "px", height: r.h + "px", borderRadius: "4px", backgroundColor: "rgba(20,20,20,.6)" }, { width: W + "px", height: H + "px", borderRadius: "8px", backgroundColor: "rgba(20,20,20,.94)" }], { duration: dur, easing: EASE, fill: "both" });
+    items.forEach((el, i) => el.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: reduced ? 0 : 420, delay: reduced ? 0 : (i ? 120 + i * 40 : 60), easing: "cubic-bezier(.2,.7,.2,1)", fill: "both" }));
+    $(".mm-x", p).focus({ preventScroll: true });
+  }
+  function hide() {
+    if (!open) return; open = false;
+    const r = rectOf(), from = p.getBoundingClientRect();
+    items.forEach(el => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: reduced ? 0 : 140, fill: "both" }));
+    anim && anim.cancel();
+    anim = p.animate([{ width: from.width + "px", height: from.height + "px", borderRadius: "8px", backgroundColor: "rgba(20,20,20,.94)" }, { width: r.w + "px", height: r.h + "px", borderRadius: "4px", backgroundColor: "rgba(20,20,20,.6)" }], { duration: reduced ? 0 : 380, delay: reduced ? 0 : 80, easing: "cubic-bezier(.4,0,.2,1)", fill: "both" });
+    anim.onfinish = () => { if (open) return; p.hidden = true; btn.style.visibility = ""; btn.setAttribute("aria-expanded", "false"); };
+    document.body.style.overflow = ""; window.lenis && lenis.start();
+  }
+  window.__mmOpen = show; window.__mmClose = hide;
+  btn.setAttribute("aria-expanded", "false");
+  $(".mm-x", p).addEventListener("click", hide);
+  // клик мимо панели только закрывает меню и не доходит до страницы (иначе, например, сменится модель на обложке)
+  document.addEventListener("pointerdown", e => { if (open && !p.contains(e.target) && !btn.contains(e.target)) { hide(); e.stopPropagation(); const stop = ev => { ev.stopPropagation(); ev.preventDefault(); }; ["pointerup", "click"].forEach(t => addEventListener(t, stop, { capture: true, once: true })); setTimeout(() => ["pointerup", "click"].forEach(t => removeEventListener(t, stop, { capture: true })), 600); } }, true);
+  addEventListener("resize", () => open && hide());
+}
 setupRoll();
 /* переключатель языка: на странице модели ведёт на ту же модель */
 if (document.body.dataset.page === "model") $$(".lang a").forEach(a => { a.href = (a.lang === "en" ? "model.html" : "model-ru.html") + location.search; });
+setupMorphMenu(); setupRoll($(".mm") || document.createElement("i"));
 
 
 if (document.body.dataset.page === "model") initModel(); else initHome();
