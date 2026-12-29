@@ -4,11 +4,12 @@ const EN = document.documentElement.lang === "en";
 const L = (ru, en) => (EN ? en : ru);
 const MODEL_PAGE = L("model-ru.html", "model.html");
 
-const DESC = L("Этот жилой модуль оснащён встроенной солнечной электростанцией, умными системами безопасности и адаптивным нейромодулем.",
-  "This living module comes with a built-in solar power station, smart security systems and an adaptive neuro-module.");
-const VERANDA_DESC = L("Модуль с открытой верандой. Встроенная солнечная электростанция, умные системы безопасности и адаптивный нейромодуль.",
-  "A module with an open veranda. Built-in solar power station, smart security systems and an adaptive neuro-module.");
+const DESC = L("Студия с кухней и санузлом. Солнечная электростанция, датчики безопасности и встроенный AI.",
+  "A studio with a kitchen and bathroom. Solar power station, security sensors and a built-in AI.");
+const VERANDA_DESC = L("Студия с кухней, санузлом и открытой верандой. Солнечная электростанция, датчики безопасности и встроенный AI.",
+  "A studio with a kitchen, bathroom and an open veranda. Solar power station, security sensors and a built-in AI.");
 const ROOMS = L(["студия", "кухня", "санузел", "техническая зона"], ["studio", "kitchen", "bathroom", "utility area"]);
+const ROOMS_L = L(["гостиная с кухней", "спальня", "санузел", "техническая зона"], ["living room with kitchen", "bedroom", "bathroom", "utility area"]);
 const VERANDA = L("веранда", "veranda");
 const m2 = v => L(`${v} м²`, `${v.replace(",", ".")} m²`);
 const metres = v => L(`${v} м`, `${v.replace(/,/g, ".")} m`);
@@ -29,33 +30,33 @@ const MODELS = {
     zones: ["bed", "kitchen", "bath", "living", "veranda"]
   },
   "36": {
-    name: "førm 03", price: usd(120000), area: m2("36"), size: metres("10 × 3,5 × 3"), areaFull: about("36"), desc: DESC,
-    rooms: ROOMS,
+    name: "førm 03", price: usd(120000), area: m2("36"), size: metres("10 × 3,5 × 3"), areaFull: about("36"), desc: L("Гостиная с кухней, отдельная спальня и санузел. Солнечная электростанция, датчики безопасности и встроенный AI.", "A living room with kitchen, a separate bedroom and a bathroom. Solar power station, security sensors and a built-in AI."),
+    rooms: ROOMS_L,
     img: "module-36.webp", hero: "hero-36.webp", heroAR: "1416/661", plan: "plan3-36.webp", planW: 550, inter: ["int-living-l.webp", "int-bed-l.webp", "int-bath-l.webp"], dims: { w: metres("10"), h: [[metres("3,5"), 3.5]] },
     zones: ["bed", "kitchen", "bath", "living"]
   },
   "55": {
     name: "førm 04", price: usd(130000), area: m2("55"), size: metres("10 × 5,5 × 3"), areaFull: about("55"),
-    desc: L("Самый большой модуль, с открытой верандой. Встроенная солнечная электростанция, умные системы безопасности и адаптивный нейромодуль.",
-      "Our largest module, with an open veranda. Built-in solar power station, smart security systems and an adaptive neuro-module."),
-    rooms: [...ROOMS, VERANDA],
+    desc: L("Самый большой модуль: гостиная с кухней, спальня, санузел и открытая веранда. Солнечная электростанция, датчики безопасности и встроенный AI.",
+      "Our largest module: a living room with kitchen, a bedroom, a bathroom and an open veranda. Solar power station, security sensors and a built-in AI."),
+    rooms: [...ROOMS_L, VERANDA],
     img: "module-55.webp", hero: "hero-55.webp", heroAR: "1416/700", plan: "plan3-55.webp", planW: 550, inter: ["int-living-l.webp", "int-bed-l.webp", "int-bath-l.webp"], dims: { w: metres("10"), h: [[metres("3,5"), 3.5], [metres("2"), 2]] },
     zones: ["bed", "kitchen", "bath", "living", "veranda"]
   }
 };
 const ORDER = ["22", "35", "36", "55"];
 const ZONES = EN ? {
-  bed: ["Bedroom", "A cozy space to rest"],
-  kitchen: ["Kitchen", "Everything within reach"],
-  bath: ["Bathroom", "Compact and functional"],
-  living: ["Living room", "Room to live and get together"],
-  veranda: ["Veranda", "An open-air spot to unwind"]
+  bed: ["Bedroom", "Double bed and bedside tables"],
+  kitchen: ["Kitchen", "Sink, fridge and cabinets"],
+  bath: ["Bathroom", "Shower, toilet and washbasin"],
+  living: ["Living room", "Sofa and dining table"],
+  veranda: ["Veranda", "Open terrace in front of the home"]
 } : {
-  bed: ["Спальня", "Уютное пространство для отдыха"],
-  kitchen: ["Кухня", "Всё необходимое под рукой"],
-  bath: ["Ванная", "Компактная и функциональная"],
-  living: ["Гостиная", "Простор для жизни и общения"],
-  veranda: ["Веранда", "Пространство для отдыха на свежем воздухе"]
+  bed: ["Спальня", "Двуспальная кровать и тумбы"],
+  kitchen: ["Кухня", "Мойка, холодильник и шкафы"],
+  bath: ["Ванная", "Душ, унитаз и раковина"],
+  living: ["Гостиная", "Диван и обеденный стол"],
+  veranda: ["Веранда", "Открытая терраса перед домом"]
 };
 /* датчики на плане модуля 01: координаты в % от картинки sensor-plan2.webp */
 const SENSORS = [
@@ -1136,7 +1137,7 @@ function initModel() {
   const total = m.dims.h.reduce((a, b) => a + b[1], 0);
   document.title = `${m.name} — førm`;
   const num = "0" + (ids.indexOf(id) + 1);
-  const INTER_ALT = { "int-living.webp": L("Кухня-гостиная", "Kitchen and living room"), "int-bath.webp": L("Ванная", "Bathroom"), "int-bed.webp": L("Спальня", "Bedroom") };
+  const INTER_ALT = { "int-living-l.webp": L("Кухня-гостиная", "Kitchen and living room"), "int-bed-s.webp": L("Студия с кухней", "Studio with kitchen"), "int-bed-l.webp": L("Спальня", "Bedroom"), "int-bath-s.webp": L("Ванная", "Bathroom"), "int-bath-l.webp": L("Ванная", "Bathroom") };
   $("#mp").innerHTML = `
     <div class="mp-top">
       <h1 class="mp-title">FØRM ${num}</h1>

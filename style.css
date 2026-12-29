@@ -126,9 +126,9 @@ img{display:block;max-width:100%}
 .m-list button{font-family:var(--f-display);font-weight:500;font-size:32px;letter-spacing:-.01em;color:var(--gray);display:flex;align-items:center;gap:12px;transition:color .3s}
 .m-list{counter-reset:m}
 .m-list li{counter-increment:m}
-.m-list button::before{content:"00" counter(m) "\00a0\00a0|";font-family:var(--f-mono);font-size:12px;letter-spacing:.02em;color:var(--gray);min-width:4.2em;transition:color .3s}
+.m-list button::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--ink);transform:scale(0);transition:transform .3s}
 .m-list button[aria-current="true"]{color:var(--ink)}
-.m-list button[aria-current="true"]::before{color:var(--ink)}
+.m-list button[aria-current="true"]::before{transform:scale(1)}
 .m-list button:hover{color:var(--ink)}
 .m-list .soon{font-family:var(--f-mono);font-size:12px;color:var(--gray);letter-spacing:.02em}
 .ring{position:relative;aspect-ratio:1;width:100%;max-width:min(604px,calc(100svh - 120px));justify-self:center;align-self:center}
