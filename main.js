@@ -31,7 +31,7 @@ const MODELS = {
   "36": {
     name: "førm 03", price: usd(120000), area: m2("36"), size: metres("10 × 3,5 × 3"), areaFull: about("36"), desc: DESC,
     rooms: ROOMS,
-    img: "module-36.webp", hero: "hero-36.webp", heroAR: "1416/661", plan: "plan3-36.webp", planW: 550, inter: ["int-living-l.webp", "int-bath-l.webp"], dims: { w: metres("10"), h: [[metres("3,5"), 3.5]] },
+    img: "module-36.webp", hero: "hero-36.webp", heroAR: "1416/661", plan: "plan3-36.webp", planW: 550, inter: ["int-living-l.webp", "int-bed-l.webp", "int-bath-l.webp"], dims: { w: metres("10"), h: [[metres("3,5"), 3.5]] },
     zones: ["bed", "kitchen", "bath", "living"]
   },
   "55": {
@@ -39,7 +39,7 @@ const MODELS = {
     desc: L("Самый большой модуль, с открытой верандой. Встроенная солнечная электростанция, умные системы безопасности и адаптивный нейромодуль.",
       "Our largest module, with an open veranda. Built-in solar power station, smart security systems and an adaptive neuro-module."),
     rooms: [...ROOMS, VERANDA],
-    img: "module-55.webp", hero: "hero-55.webp", heroAR: "1416/700", plan: "plan3-55.webp", planW: 550, inter: ["int-living-l.webp", "int-bath-l.webp"], dims: { w: metres("10"), h: [[metres("3,5"), 3.5], [metres("2"), 2]] },
+    img: "module-55.webp", hero: "hero-55.webp", heroAR: "1416/700", plan: "plan3-55.webp", planW: 550, inter: ["int-living-l.webp", "int-bed-l.webp", "int-bath-l.webp"], dims: { w: metres("10"), h: [[metres("3,5"), 3.5], [metres("2"), 2]] },
     zones: ["bed", "kitchen", "bath", "living", "veranda"]
   }
 };
@@ -121,8 +121,9 @@ function initHome() {
   const g = $("#ticks g");
   if (g) {
     let s = "";
-    for (let i = 0; i < 180; i++) {
-      const a = i * 2 * Math.PI / 180, r1 = 48.6, r2 = i % 15 === 0 ? 46.2 : 47.4;
+    // 120 рисок по кругу, от верха по часовой; по ходу прокрутки они «заливаются» тёмным и удлиняются
+    for (let i = 0; i < TICKS; i++) {
+      const a = -Math.PI / 2 + i * 2 * Math.PI / TICKS, r1 = 48.8, r2 = i % 10 === 0 ? 46.4 : 47.3;
       s += `<line x1="${(50 + r1 * Math.cos(a)).toFixed(2)}" y1="${(50 + r1 * Math.sin(a)).toFixed(2)}" x2="${(50 + r2 * Math.cos(a)).toFixed(2)}" y2="${(50 + r2 * Math.sin(a)).toFixed(2)}"/>`;
     }
     g.innerHTML = s;
@@ -964,15 +965,23 @@ function setupConcept() {
 }
 
 /* модели листаются скроллом: секция закреплена, каждая треть прокрутки — своя модель */
+const TICKS = 120;
+let tickOn = -1;
+// заливка шкалы: доля рисок от 0 до 1
+function fillTicks(p) {
+  const n = Math.round(clamp(p) * TICKS); if (n === tickOn) return; tickOn = n;
+  $$("#ticks line").forEach((l, i) => l.classList.toggle("on", i < n));
+}
 function setupModelsScroll() {
   const scene = $(".models-scene");
   if (!scene) return;
+  fillTicks(1 / ORDER.length);
   const update = () => {
     if (!desktop()) return;
     const rect = scene.getBoundingClientRect();
     const total = scene.offsetHeight - innerHeight;
     const p = clamp(-rect.top / total);
-    $("#ticks").style.transform = `rotate(${(p * 150).toFixed(2)}deg)`;
+    fillTicks(Math.max(.02, p));
     const idx = Math.min(ORDER.length - 1, Math.floor(p * ORDER.length));
     if (ORDER[idx] !== current) pick(ORDER[idx], true);
   };
@@ -1054,26 +1063,23 @@ function pick(id, fromScroll) {
   const dir = ORDER.indexOf(id) > ORDER.indexOf(current) ? 1 : -1;
   current = id;
   $$("[data-pick]").forEach(b => b.setAttribute("aria-current", String(b.dataset.pick === id)));
-  if (!fromScroll || !desktop()) { angle += dir * 36; $("#ticks").style.transform = `rotate(${angle}deg)`; }
+  if (!fromScroll || !desktop()) fillTicks((ORDER.indexOf(id) + 1) / ORDER.length);
 
+  // смена модели: старая сжимается в точку в центре круга, новая вырастает из точки (как на novapharm)
   const box = $("#m-img");
-  $$("img", box).forEach(old => {
-    old.classList.add("out");
-    old.style.transform = `translateX(${-dir * 14}%) scale(.86)`;
-    setTimeout(() => old.remove(), 900);
-  });
+  $$("img", box).forEach(old => { old.classList.add("out"); setTimeout(() => old.remove(), 700); });
   {
     const img = new Image();
     img.src = m.img; img.alt = L("Модуль ", "Module ") + m.name; img.className = "in";
-    img.style.transform = `translateX(${dir * 14}%) scale(.86)`;
     box.appendChild(img);
-    requestAnimationFrame(() => requestAnimationFrame(() => { img.classList.remove("in"); img.style.transform = ""; }));
+    setTimeout(() => requestAnimationFrame(() => img.classList.remove("in")), reduced ? 0 : 260);
   }
+  const sh = $("#m-shadow"); if (sh) { sh.classList.add("out"); setTimeout(() => sh.classList.remove("out"), reduced ? 0 : 300); }
 
   const info = $("#m-info"), more = $("#m-more");
   info.classList.add("swap");
   setTimeout(() => {
-    $("#m-ctr").textContent = `[ 0${ORDER.indexOf(id) + 1}/0${ORDER.length} ]`;
+    $("#m-ctr").innerHTML = `<b>0${ORDER.indexOf(id) + 1}</b> / 0${ORDER.length}`;
     $("#m-name").textContent = m.name;
     $("#m-desc").textContent = m.desc;
     $("#m-chips").innerHTML = `<span class="chip">${m.area}</span><span class="chip">${m.price}</span>`;
